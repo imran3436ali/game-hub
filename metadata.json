@@ -1,0 +1,6 @@
+{
+  "name": "Color Sort Master",
+  "description": "Water Sort Puzzle game with 550+ verified solvable levels, Dual Pour mode, daily challenges, and smooth liquid animations.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
