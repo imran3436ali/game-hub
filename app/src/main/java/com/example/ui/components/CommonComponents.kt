@@ -37,11 +37,17 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.example.BuildConfig
 import com.example.ui.theme.AmberGold
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.AdView
 import com.example.ui.theme.AquaGlow
 import com.example.ui.theme.DeepIndigo
 import com.example.ui.theme.GlassBorder
@@ -312,45 +318,41 @@ fun AdBannerSlot(
     modifier: Modifier = Modifier
 ) {
     if (!visible) return
+    val isInPreview = LocalInspectionMode.current
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .height(52.dp),
+            .height(54.dp),
         shape = RoundedCornerShape(14.dp),
         color = SlateGlass.copy(alpha = 0.7f),
         border = BorderStroke(1.dp, GlassBorder.copy(alpha = 0.6f))
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+        if (isInPreview) {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
             ) {
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = AmberGold.copy(alpha = 0.2f)
-                ) {
-                    Text(
-                        text = "AD",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = AmberGold,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
-                }
                 Text(
-                    text = "AdMob Banner Slot (Configurable)",
+                    text = "AdMob Banner",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = TextMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    color = TextMuted
                 )
             }
-            Spacer(modifier = Modifier.width(4.dp))
+        } else {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                AndroidView(
+                    factory = { context ->
+                        AdView(context).apply {
+                            setAdSize(AdSize.BANNER)
+                            adUnitId = BuildConfig.ADMOB_BANNER_ID
+                            loadAd(AdRequest.Builder().build())
+                        }
+                    }
+                )
+            }
         }
     }
 }

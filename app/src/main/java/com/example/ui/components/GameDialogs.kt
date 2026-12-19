@@ -411,12 +411,12 @@ fun RewardedAdDialog(progress: Float) {
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(
-                    text = "Rewarded Ad Preview",
+                    text = "Loading AdMob Reward",
                     style = MaterialTheme.typography.titleLarge,
                     color = TextPrimary
                 )
                 Text(
-                    text = "Unlocking your reward...",
+                    text = "Preparing your rewarded video...",
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary
                 )
@@ -429,44 +429,6 @@ fun RewardedAdDialog(progress: Float) {
                     color = AquaGlow,
                     trackColor = SlateGlass
                 )
-            }
-        }
-    }
-}
-
-@Composable
-fun InterstitialAdModal(onClose: () -> Unit) {
-    Dialog(onDismissRequest = {}) {
-        Surface(
-            shape = RoundedCornerShape(24.dp),
-            color = DeepIndigo,
-            border = BorderStroke(1.dp, AmberGold.copy(alpha = 0.5f))
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Text(
-                    text = "Interstitial Break",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = TextPrimary
-                )
-                Text(
-                    text = "Optional between-levels AdMob slot. You can toggle interstitials anytime in Settings.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary,
-                    textAlign = TextAlign.Center
-                )
-                Button(
-                    onClick = onClose,
-                    colors = ButtonDefaults.buttonColors(containerColor = AquaGlow, contentColor = MidnightAbyss),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Continue", fontWeight = FontWeight.Bold)
-                }
             }
         }
     }

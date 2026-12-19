@@ -72,7 +72,6 @@ import com.example.model.GameMode
 import com.example.ui.components.CoinCounterPill
 import com.example.ui.components.ConfettiOverlay
 import com.example.ui.components.GlassTestTube
-import com.example.ui.components.InterstitialAdModal
 import com.example.ui.components.MidnightBackdrop
 import com.example.ui.components.PourStreamOverlay
 import com.example.ui.components.VictoryDialog
@@ -103,7 +102,7 @@ fun GameScreen(
     onExecuteSingleQueuedDualMove: () -> Unit,
     onCancelQueuedDualMove: () -> Unit,
     onNextLevel: () -> Unit,
-    onDismissInterstitial: () -> Unit,
+    onTryShowInterstitial: () -> Unit,
     onBackHome: () -> Unit
 ) {
     val strings = AppStrings.forLanguage(prefs.language)
@@ -525,9 +524,13 @@ fun GameScreen(
         )
     }
 
-    if (state.isLevelCompleted && state.showInterstitialOverlay) {
-        InterstitialAdModal(onClose = onDismissInterstitial)
-    } else if (state.isLevelCompleted) {
+    LaunchedEffect(state.isLevelCompleted, state.showInterstitialOverlay) {
+        if (state.isLevelCompleted && state.showInterstitialOverlay) {
+            onTryShowInterstitial()
+        }
+    }
+
+    if (state.isLevelCompleted && !state.showInterstitialOverlay) {
         VictoryDialog(
             levelNumber = state.levelNumber,
             movesCount = state.movesCount,

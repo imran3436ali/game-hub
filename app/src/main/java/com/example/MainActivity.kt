@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
         val repository = GameRepository(db.gameDao(), settingsDataStore)
         soundEngine = SoundEngine()
         val hapticHelper = HapticHelper(applicationContext)
-        val adManager = AdManager()
+        val adManager = AdManager().apply { initialize(applicationContext) }
         val factory = GameViewModel.Factory(repository, soundEngine, hapticHelper, adManager)
 
         setContent {
@@ -126,7 +126,7 @@ class MainActivity : ComponentActivity() {
                             onDismissDailyBonus = viewModel::dismissDailyBonusBanner,
                             onClaimAchievement = viewModel::claimAchievement,
                             onWatchBonusCoinsAd = {
-                                viewModel.watchRewardedAdFor(RewardedPlacement.BONUS_COINS)
+                                viewModel.watchRewardedAdFor(this@MainActivity, RewardedPlacement.BONUS_COINS)
                             }
                         )
                     }
@@ -158,12 +158,16 @@ class MainActivity : ComponentActivity() {
                             onRestart = viewModel::restartLevel,
                             onHint = viewModel::requestHint,
                             onAddExtraTubeCoins = { viewModel.addExtraTubeWithCoins() },
-                            onWatchRewardedAd = viewModel::watchRewardedAdFor,
+                            onWatchRewardedAd = { placement ->
+                                viewModel.watchRewardedAdFor(this@MainActivity, placement)
+                            },
                             onToggleDualPour = viewModel::toggleDualPourPowerUp,
                             onExecuteSingleQueuedDualMove = viewModel::executeSingleQueuedDualMove,
                             onCancelQueuedDualMove = viewModel::cancelQueuedDualMove,
                             onNextLevel = viewModel::nextStandardOrDualLevel,
-                            onDismissInterstitial = viewModel::dismissInterstitialOverlay,
+                            onTryShowInterstitial = {
+                                viewModel.tryShowInterstitial(this@MainActivity)
+                            },
                             onBackHome = {
                                 viewModel.playButtonClick()
                                 navController.popBackStack(NavRoutes.HOME, inclusive = false)

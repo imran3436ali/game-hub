@@ -1,5 +1,6 @@
 package com.example.ui.viewmodel
 
+import android.app.Activity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -461,6 +462,15 @@ class GameViewModel(
         }
     }
 
+    fun tryShowInterstitial(activity: Activity?) {
+        val shown = adManager.showInterstitialIfReady(activity) {
+            dismissInterstitialOverlay()
+        }
+        if (!shown) {
+            dismissInterstitialOverlay()
+        }
+    }
+
     fun dismissInterstitialOverlay() {
         soundEngine.playButtonClick()
         _gameState.update { it.copy(showInterstitialOverlay = false) }
@@ -592,11 +602,11 @@ class GameViewModel(
         }
     }
 
-    fun watchRewardedAdFor(placement: RewardedPlacement) {
+    fun watchRewardedAdFor(activity: Activity?, placement: RewardedPlacement) {
         if (_rewardedAdProgress.value != null) return
         viewModelScope.launch {
-            _rewardedAdProgress.value = 0.05f
-            val completed = adManager.showRewardedPlacement(placement) { progress ->
+            _rewardedAdProgress.value = 0.1f
+            val completed = adManager.showRewardedAd(activity) { progress ->
                 _rewardedAdProgress.value = progress
             }
             _rewardedAdProgress.value = null
@@ -613,6 +623,11 @@ class GameViewModel(
                         repository.updatePreferences { it.copy(coins = it.coins + 60) }
                         _gameState.update { it.copy(toastMessage = "+60 Coins collected!") }
                     }
+                }
+            } else {
+                soundEngine.playInvalidMove()
+                _gameState.update {
+                    it.copy(toastMessage = "Ad unavailable right now — check internet or use coins.")
                 }
             }
         }
