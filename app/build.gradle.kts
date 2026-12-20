@@ -23,7 +23,7 @@ android {
 
     val admobAppId = System.getenv("ADMOB_APP_ID")?.takeIf { it.isNotBlank() }
       ?: file("${rootDir}/.env").takeIf { it.exists() }?.readLines()
-        ?.firstOrNull { it.startsWith("ADMOB_APP_ID=") }?.substringAfter("=")?.trim()
+        ?.lastOrNull { it.startsWith("ADMOB_APP_ID=") }?.substringAfter("=")?.trim()
       ?: "ca-app-pub-3940256099942544~3347511713"
     manifestPlaceholders["ADMOB_APP_ID"] = admobAppId
   }
