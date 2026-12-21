@@ -133,6 +133,19 @@ class GameViewModel(
     private val _dailyBonusBanner = MutableStateFlow<Int?>(null)
     val dailyBonusBanner: StateFlow<Int?> = _dailyBonusBanner.asStateFlow()
 
+    private val _adFeedbackMessage = MutableStateFlow<String?>(null)
+    val adFeedbackMessage: StateFlow<String?> = _adFeedbackMessage.asStateFlow()
+
+    private fun showAdFeedback(message: String) {
+        _adFeedbackMessage.value = message
+        viewModelScope.launch {
+            delay(4500L)
+            if (_adFeedbackMessage.value == message) {
+                _adFeedbackMessage.value = null
+            }
+        }
+    }
+
     init {
         viewModelScope.launch {
             preferences.collect { prefs ->
@@ -622,6 +635,7 @@ class GameViewModel(
                     RewardedPlacement.BONUS_COINS -> {
                         repository.updatePreferences { it.copy(coins = it.coins + 60) }
                         _gameState.update { it.copy(toastMessage = "+60 Coins collected!") }
+                        showAdFeedback("+60 Coins collected!")
                     }
                 }
             } else {
@@ -634,6 +648,9 @@ class GameViewModel(
                     "Ad unavailable right now — check internet or use coins."
                 }
                 _gameState.update { it.copy(toastMessage = msg) }
+                if (placement == RewardedPlacement.BONUS_COINS) {
+                    showAdFeedback(msg)
+                }
             }
         }
     }

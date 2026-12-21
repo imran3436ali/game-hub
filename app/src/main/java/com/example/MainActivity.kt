@@ -66,6 +66,7 @@ class MainActivity : ComponentActivity() {
                 val completedCount by viewModel.completedLevelsCount.collectAsStateWithLifecycle()
                 val gameState by viewModel.gameState.collectAsStateWithLifecycle()
                 val rewardedAdProgress by viewModel.rewardedAdProgress.collectAsStateWithLifecycle()
+                val adFeedbackMessage by viewModel.adFeedbackMessage.collectAsStateWithLifecycle()
 
                 NavHost(
                     navController = navController,
@@ -93,6 +94,7 @@ class MainActivity : ComponentActivity() {
                             dailyBonusGranted = dailyBonusGranted,
                             achievements = achievements,
                             showBannerAd = viewModel.adManager.shouldShowBanner(prefs.adsEnabled, isGameplayActive = false),
+                            adFeedbackMessage = adFeedbackMessage,
                             onPlayContinue = {
                                 viewModel.playButtonClick()
                                 viewModel.startStandardLevel(prefs.currentLevel)

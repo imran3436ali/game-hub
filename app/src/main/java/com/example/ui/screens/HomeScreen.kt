@@ -97,6 +97,7 @@ fun HomeScreen(
     dailyBonusGranted: Int?,
     achievements: List<AchievementEntity>,
     showBannerAd: Boolean,
+    adFeedbackMessage: String? = null,
     onPlayContinue: () -> Unit,
     onOpenLevels: () -> Unit,
     onOpenDailyChallenge: () -> Unit,
@@ -431,6 +432,24 @@ fun HomeScreen(
                 }
 
                 Spacer(modifier = Modifier.height(6.dp))
+            }
+
+            if (!adFeedbackMessage.isNullOrBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = SlateGlass,
+                    border = BorderStroke(1.dp, AquaGlow.copy(alpha = 0.45f)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp)
+                ) {
+                    Text(
+                        text = adFeedbackMessage,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = AquaGlow,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
             }
 
             AdBannerSlot(

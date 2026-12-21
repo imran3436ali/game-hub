@@ -359,6 +359,10 @@ fun AdBannerSlot(
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val bannerActive = sdkReady || UnityAds.isInitialized
 
+    val bannerCandidates = remember { UnityAdsState.candidateIdsFor(BuildConfig.UNITY_BANNER_ID) }
+    var bannerCandidateIdx by remember { mutableIntStateOf(0) }
+    val activeBannerId = bannerCandidates.getOrElse(bannerCandidateIdx) { BuildConfig.UNITY_BANNER_ID }
+
     var bannerLoaded by remember { mutableStateOf(false) }
     var bannerFailedMsg by remember { mutableStateOf<String?>(null) }
     var retryCount by remember { mutableIntStateOf(0) }
@@ -367,6 +371,7 @@ fun AdBannerSlot(
     LaunchedEffect(retryTick) {
         if (retryTick > 0 && !bannerLoaded) {
             retryCount = 0
+            bannerCandidateIdx = 0
             bannerFailedMsg = null
             reloadAttempt++
         }
@@ -424,11 +429,11 @@ fun AdBannerSlot(
                 ).toInt()
             }
 
-            key(reloadAttempt) {
-                val bannerView = remember(activity, reloadAttempt) {
+            key(reloadAttempt, activeBannerId) {
+                val bannerView = remember(activity, reloadAttempt, activeBannerId) {
                     BannerView(
                         activity,
-                        BuildConfig.UNITY_BANNER_ID,
+                        activeBannerId,
                         UnityBannerSize(320, 50)
                     ).apply {
                         layoutParams = ViewGroup.LayoutParams(widthPx, heightPx)
@@ -442,15 +447,22 @@ fun AdBannerSlot(
                     fun triggerLoad() {
                         if (disposed || loadRequested) return
                         loadRequested = true
-                        Log.d("UnityBanner", "Loading banner: ${BuildConfig.UNITY_BANNER_ID}")
+                        Log.d("UnityBanner", "Loading banner: $activeBannerId")
                         runCatching { bannerView.load() }.onFailure { err ->
-                            val msg = "${BuildConfig.UNITY_BANNER_ID}: ${err.message ?: err.javaClass.simpleName}"
+                            val msg = "$activeBannerId: ${err.message ?: err.javaClass.simpleName}"
                             Log.w("UnityBanner", "Banner load threw: $msg")
                             mainHandler.post {
                                 if (!disposed) {
                                     bannerLoaded = false
-                                    bannerFailedMsg = msg
                                     UnityAdsState.setBannerError(msg)
+                                    if (bannerCandidateIdx + 1 < bannerCandidates.size) {
+                                        bannerCandidateIdx++
+                                        bannerFailedMsg = null
+                                        reloadAttempt++
+                                    } else {
+                                        bannerCandidateIdx = 0
+                                        bannerFailedMsg = msg
+                                    }
                                 }
                             }
                         }
@@ -458,7 +470,7 @@ fun AdBannerSlot(
 
                     bannerView.listener = object : BannerView.Listener() {
                         override fun onBannerLoaded(bannerAdView: BannerView?) {
-                            Log.d("UnityBanner", "Banner loaded: ${BuildConfig.UNITY_BANNER_ID}")
+                            Log.d("UnityBanner", "Banner loaded: $activeBannerId")
                             mainHandler.post {
                                 if (!disposed) {
                                     bannerLoaded = true
@@ -470,7 +482,7 @@ fun AdBannerSlot(
                         }
 
                         override fun onBannerShown(bannerAdView: BannerView?) {
-                            Log.d("UnityBanner", "Banner shown: ${BuildConfig.UNITY_BANNER_ID}")
+                            Log.d("UnityBanner", "Banner shown: $activeBannerId")
                             mainHandler.post {
                                 if (!disposed) {
                                     bannerLoaded = true
@@ -488,13 +500,20 @@ fun AdBannerSlot(
                             val detail = errorInfo?.errorMessage?.takeIf { it.isNotBlank() }
                             val err = listOfNotNull(code, detail).joinToString(": ")
                                 .ifBlank { "No fill" }
-                            val fullErr = "${BuildConfig.UNITY_BANNER_ID} - $err"
+                            val fullErr = "$activeBannerId - $err"
                             Log.w("UnityBanner", "Banner failed: $fullErr")
                             mainHandler.post {
                                 if (!disposed) {
                                     bannerLoaded = false
-                                    bannerFailedMsg = fullErr
                                     UnityAdsState.setBannerError(fullErr)
+                                    if (bannerCandidateIdx + 1 < bannerCandidates.size) {
+                                        bannerCandidateIdx++
+                                        bannerFailedMsg = null
+                                        reloadAttempt++
+                                    } else {
+                                        bannerCandidateIdx = 0
+                                        bannerFailedMsg = fullErr
+                                    }
                                 }
                             }
                         }
@@ -543,6 +562,7 @@ fun AdBannerSlot(
                         .fillMaxSize()
                         .clickable {
                             retryCount = 0
+                            bannerCandidateIdx = 0
                             bannerFailedMsg = null
                             UnityAdsState.requestRetry(context)
                         },
@@ -552,7 +572,7 @@ fun AdBannerSlot(
                 ) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         val label = bannerFailedMsg?.let { "Banner: $it (Tap to retry)" }
-                            ?: "Loading Banner (${BuildConfig.UNITY_BANNER_ID})..."
+                            ?: "Loading Banner ($activeBannerId)..."
                         Text(
                             text = label,
                             style = MaterialTheme.typography.bodySmall,
