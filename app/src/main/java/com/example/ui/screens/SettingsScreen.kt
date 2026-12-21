@@ -89,6 +89,8 @@ fun SettingsScreen(
     val adsReady by UnityAdsState.isInitialized.collectAsState()
     val adsStatus by UnityAdsState.statusMessage.collectAsState()
     val bannerError by UnityAdsState.bannerError.collectAsState()
+    val interstitialError by UnityAdsState.interstitialError.collectAsState()
+    val rewardedError by UnityAdsState.rewardedError.collectAsState()
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
     var showPrivacyPolicy by remember { mutableStateOf(false) }
@@ -228,12 +230,37 @@ fun SettingsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = TextSecondary
                         )
+                        val hasAnyError = !adsReady ||
+                            !bannerError.isNullOrBlank() ||
+                            !interstitialError.isNullOrBlank() ||
+                            !rewardedError.isNullOrBlank()
                         Text(
-                            text = "Status: $adsStatus${if (!bannerError.isNullOrBlank()) " • Banner: $bannerError" else ""}",
+                            text = "Status: $adsStatus",
                             style = MaterialTheme.typography.bodySmall,
-                            color = if (adsReady && bannerError.isNullOrBlank()) EmeraldMint else AmberGold
+                            color = if (!hasAnyError) EmeraldMint else AmberGold
                         )
-                        if (!adsReady || !bannerError.isNullOrBlank()) {
+                        if (!bannerError.isNullOrBlank()) {
+                            Text(
+                                text = "Banner Error: $bannerError",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = AmberGold
+                            )
+                        }
+                        if (!interstitialError.isNullOrBlank()) {
+                            Text(
+                                text = "Interstitial Error: $interstitialError",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = AmberGold
+                            )
+                        }
+                        if (!rewardedError.isNullOrBlank()) {
+                            Text(
+                                text = "Rewarded Error: $rewardedError",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = AmberGold
+                            )
+                        }
+                        if (hasAnyError) {
                             TextButton(
                                 onClick = onRetryAds,
                                 modifier = Modifier.testTag("settings_retry_ads_button")
