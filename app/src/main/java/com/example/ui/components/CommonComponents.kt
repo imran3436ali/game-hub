@@ -27,9 +27,19 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.util.Log
+import android.view.Gravity
+import android.widget.FrameLayout
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +47,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -44,10 +55,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.BuildConfig
+import com.example.data.UnityAdsState
 import com.example.ui.theme.AmberGold
-import com.google.android.gms.ads.AdRequest
-import com.google.android.gms.ads.AdSize
-import com.google.android.gms.ads.AdView
+import com.unity3d.services.banners.BannerErrorInfo
+import com.unity3d.services.banners.BannerView
+import com.unity3d.services.banners.UnityBannerSize
 import com.example.ui.theme.AquaGlow
 import com.example.ui.theme.DeepIndigo
 import com.example.ui.theme.GlassBorder
@@ -312,6 +324,15 @@ fun GlassTileButton(
     }
 }
 
+private fun Context.findActivity(): Activity? {
+    var current: Context? = this
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        current = current.baseContext
+    }
+    return null
+}
+
 @Composable
 fun AdBannerSlot(
     visible: Boolean,
@@ -319,6 +340,18 @@ fun AdBannerSlot(
 ) {
     if (!visible) return
     val isInPreview = LocalInspectionMode.current
+    val sdkReady by UnityAdsState.isInitialized.collectAsState()
+    val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
+    var bannerViewRef by remember { mutableStateOf<BannerView?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            bannerViewRef?.destroy()
+            bannerViewRef = null
+        }
+    }
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -327,30 +360,62 @@ fun AdBannerSlot(
         color = SlateGlass.copy(alpha = 0.7f),
         border = BorderStroke(1.dp, GlassBorder.copy(alpha = 0.6f))
     ) {
-        if (isInPreview) {
+        if (isInPreview || activity == null) {
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "AdMob Banner",
+                    text = "Unity Banner",
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextMuted
                 )
             }
+        } else if (sdkReady) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { ctx ->
+                    FrameLayout(ctx).apply {
+                        val banner = BannerView(
+                            activity,
+                            BuildConfig.UNITY_BANNER_ID,
+                            UnityBannerSize(320, 50)
+                        ).apply {
+                            listener = object : BannerView.Listener() {
+                                override fun onBannerLoaded(bannerAdView: BannerView?) {
+                                    Log.d("UnityBanner", "Banner loaded: ${BuildConfig.UNITY_BANNER_ID}")
+                                }
+
+                                override fun onBannerFailedToLoad(
+                                    bannerAdView: BannerView?,
+                                    errorInfo: BannerErrorInfo?
+                                ) {
+                                    Log.w("UnityBanner", "Banner failed: ${errorInfo?.errorMessage}")
+                                }
+                            }
+                            load()
+                        }
+                        bannerViewRef = banner
+                        addView(
+                            banner,
+                            FrameLayout.LayoutParams(
+                                FrameLayout.LayoutParams.WRAP_CONTENT,
+                                FrameLayout.LayoutParams.WRAP_CONTENT,
+                                Gravity.CENTER
+                            )
+                        )
+                    }
+                }
+            )
         } else {
             Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                AndroidView(
-                    factory = { context ->
-                        AdView(context).apply {
-                            setAdSize(AdSize.BANNER)
-                            adUnitId = BuildConfig.ADMOB_BANNER_ID
-                            loadAd(AdRequest.Builder().build())
-                        }
-                    }
+                Text(
+                    text = "Loading Unity Ad...",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextMuted
                 )
             }
         }

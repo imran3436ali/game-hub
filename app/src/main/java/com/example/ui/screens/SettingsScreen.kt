@@ -171,7 +171,7 @@ fun SettingsScreen(
                     testTagName = "settings_language_button"
                 )
 
-                // Configurable AdMob Settings
+                // Configurable Unity Ads Settings
                 Surface(
                     shape = RoundedCornerShape(18.dp),
                     color = SlateGlass,
@@ -323,7 +323,7 @@ fun SettingsScreen(
             title = { Text("Privacy Policy", color = TextPrimary) },
             text = {
                 Text(
-                    "Color Sort Master works 100% offline. Your level progress, stars, coins, and preferences are stored strictly on your device using Room and DataStore. No personal data is collected or transmitted. Optional AdMob slots can be configured or disabled in Settings.",
+                    "Color Sort Master works 100% offline. Your level progress, stars, coins, and preferences are stored strictly on your device using Room and DataStore. No personal data is collected or transmitted. Optional Unity Ads slots can be configured or disabled in Settings.",
                     color = TextSecondary
                 )
             },

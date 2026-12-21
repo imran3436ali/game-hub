@@ -411,7 +411,7 @@ fun RewardedAdDialog(progress: Float) {
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 Text(
-                    text = "Loading AdMob Reward",
+                    text = "Loading Unity Ad Reward",
                     style = MaterialTheme.typography.titleLarge,
                     color = TextPrimary
                 )

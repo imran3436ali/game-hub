@@ -21,11 +21,25 @@ android {
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
-    val admobAppId = System.getenv("ADMOB_APP_ID")?.takeIf { it.isNotBlank() }
-      ?: file("${rootDir}/.env").takeIf { it.exists() }?.readLines()
-        ?.lastOrNull { it.startsWith("ADMOB_APP_ID=") }?.substringAfter("=")?.trim()
-      ?: "ca-app-pub-3940256099942544~3347511713"
-    manifestPlaceholders["ADMOB_APP_ID"] = admobAppId
+    fun readEnvOrProp(key: String, default: String): String {
+      return System.getenv(key)?.takeIf { it.isNotBlank() }
+        ?: file("${rootDir}/.env").takeIf { it.exists() }?.readLines()
+          ?.lastOrNull { it.startsWith("$key=") }?.substringAfter("=")?.trim()
+          ?.takeIf { it.isNotBlank() }
+        ?: default
+    }
+
+    val unityGameId = readEnvOrProp("UNITY_GAME_ID", "800545940")
+    val unityBannerId = readEnvOrProp("UNITY_BANNER_ID", "BP_Banner_Android")
+    val unityInterstitialId = readEnvOrProp("UNITY_INTERSTITIAL_ID", "BP_Interstitial_Android")
+    val unityRewardedId = readEnvOrProp("UNITY_REWARDED_ID", "BP_Rewarded_Android")
+    val unityTestMode = readEnvOrProp("UNITY_TEST_MODE", "false").toBoolean()
+
+    buildConfigField("String", "UNITY_GAME_ID", "\"$unityGameId\"")
+    buildConfigField("String", "UNITY_BANNER_ID", "\"$unityBannerId\"")
+    buildConfigField("String", "UNITY_INTERSTITIAL_ID", "\"$unityInterstitialId\"")
+    buildConfigField("String", "UNITY_REWARDED_ID", "\"$unityRewardedId\"")
+    buildConfigField("boolean", "UNITY_TEST_MODE", unityTestMode.toString())
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
@@ -82,6 +96,11 @@ secrets {
   propertiesFileName = ".env"
   defaultPropertiesFileName = ".env.example"
   ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
+  ignoreList.add("UNITY_GAME_ID")
+  ignoreList.add("UNITY_BANNER_ID")
+  ignoreList.add("UNITY_INTERSTITIAL_ID")
+  ignoreList.add("UNITY_REWARDED_ID")
+  ignoreList.add("UNITY_TEST_MODE")
 }
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
@@ -131,7 +150,7 @@ dependencies {
   // implementation(libs.moshi.kotlin)
   // implementation(libs.okhttp)
   // implementation(libs.play.services.location)
-  implementation(libs.play.services.ads)
+  implementation(libs.unity.ads)
   // implementation(libs.retrofit)
   testImplementation(libs.androidx.compose.ui.test.junit4)
   testImplementation(libs.androidx.core)
