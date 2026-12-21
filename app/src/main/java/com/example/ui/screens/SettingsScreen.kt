@@ -224,6 +224,11 @@ fun SettingsScreen(
                             color = TextSecondary
                         )
                         Text(
+                            text = "Units: ${BuildConfig.UNITY_BANNER_ID}, ${BuildConfig.UNITY_INTERSTITIAL_ID}, ${BuildConfig.UNITY_REWARDED_ID}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                        Text(
                             text = "Status: $adsStatus${if (!bannerError.isNullOrBlank()) " • Banner: $bannerError" else ""}",
                             style = MaterialTheme.typography.bodySmall,
                             color = if (adsReady && bannerError.isNullOrBlank()) EmeraldMint else AmberGold

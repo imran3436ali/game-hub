@@ -6,9 +6,9 @@ An Android Water Sort Puzzle game built with **Kotlin** and **Jetpack Compose**,
 
 The project is pre-configured with your Unity Ads IDs in `.env.example` and `app/build.gradle.kts`:
 - **Game / App ID:** `800545940`
-- **Banner Placement:** `BP_Banner_Android` (Home, Levels, and Settings screens)
-- **Interstitial Placement:** `BP_Interstitial_Android` (between completed levels)
-- **Rewarded Placement:** `BP_Rewarded_Android` (+Tube, bonus coins)
+- **Banner Placement:** `Banner_Android` (Home, Levels, and Settings screens)
+- **Interstitial Placement:** `Interstitial_Android` (between completed levels)
+- **Rewarded Placement:** `Rewarded_Android` (+Tube, bonus coins)
 
 To override these IDs or enable/disable **Test Mode**:
 - In **`.env`** (local builds) or **GitHub Settings → Secrets and variables → Actions**, set:
@@ -16,7 +16,7 @@ To override these IDs or enable/disable **Test Mode**:
   - `UNITY_BANNER_ID`
   - `UNITY_INTERSTITIAL_ID`
   - `UNITY_REWARDED_ID`
-  - `UNITY_TEST_MODE` (defaults to `true` so test ads load before Google Play release; set to `false` for live Play Store ads)
+  - `UNITY_TEST_MODE` (defaults to `false` for real Unity Ads; set to `true` only when testing)
 
 ## Building an APK on GitHub (Automatic)
 
