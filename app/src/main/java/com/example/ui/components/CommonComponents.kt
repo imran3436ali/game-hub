@@ -33,8 +33,10 @@ import android.content.ContextWrapper
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
-import android.view.Gravity
-import android.widget.FrameLayout
+import android.util.TypedValue
+import android.view.View
+import android.view.ViewGroup
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -63,6 +65,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.example.BuildConfig
 import com.example.data.UnityAdsState
 import com.example.ui.theme.AmberGold
+import com.unity3d.ads.UnityAds
 import com.unity3d.services.banners.BannerErrorInfo
 import com.unity3d.services.banners.BannerView
 import com.unity3d.services.banners.UnityBannerSize
@@ -354,12 +357,12 @@ fun AdBannerSlot(
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
+    val bannerActive = sdkReady || UnityAds.isInitialized
 
     var bannerLoaded by remember { mutableStateOf(false) }
     var bannerFailedMsg by remember { mutableStateOf<String?>(null) }
     var retryCount by remember { mutableIntStateOf(0) }
     var reloadAttempt by remember { mutableIntStateOf(0) }
-    var bannerViewRef by remember { mutableStateOf<BannerView?>(null) }
 
     LaunchedEffect(retryTick) {
         if (retryTick > 0 && !bannerLoaded) {
@@ -369,8 +372,8 @@ fun AdBannerSlot(
         }
     }
 
-    LaunchedEffect(bannerFailedMsg, sdkReady, reloadAttempt) {
-        if (sdkReady && bannerFailedMsg != null && retryCount < 3) {
+    LaunchedEffect(bannerFailedMsg, bannerActive, reloadAttempt) {
+        if (bannerActive && bannerFailedMsg != null && retryCount < 3) {
             val waitMs = when (retryCount) {
                 0 -> 3000L
                 1 -> 6000L
@@ -383,100 +386,205 @@ fun AdBannerSlot(
         }
     }
 
-    DisposableEffect(reloadAttempt, sdkReady) {
-        onDispose {
-            bannerViewRef?.destroy()
-            bannerViewRef = null
-        }
-    }
-
-    Surface(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .height(54.dp)
-            .testTag("unity_banner_slot")
-            .clickable(enabled = !bannerLoaded && !isInPreview && activity != null) {
-                retryCount = 0
-                bannerFailedMsg = null
-                UnityAdsState.requestRetry(context)
-            },
-        shape = RoundedCornerShape(14.dp),
-        color = SlateGlass.copy(alpha = 0.7f),
-        border = BorderStroke(1.dp, GlassBorder.copy(alpha = 0.6f))
+            .testTag("unity_banner_slot"),
+        contentAlignment = Alignment.Center
     ) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            if (isInPreview || activity == null) {
-                Text(
-                    text = "Unity Banner",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextMuted
-                )
-            } else if (sdkReady) {
-                key(reloadAttempt) {
-                    AndroidView(
-                        modifier = Modifier.fillMaxSize(),
-                        factory = { ctx ->
-                            FrameLayout(ctx).apply {
-                                val banner = BannerView(
-                                    activity,
-                                    BuildConfig.UNITY_BANNER_ID,
-                                    UnityBannerSize(320, 50)
-                                ).apply {
-                                    listener = object : BannerView.Listener() {
-                                        override fun onBannerLoaded(bannerAdView: BannerView?) {
-                                            Log.d("UnityBanner", "Banner loaded: ${BuildConfig.UNITY_BANNER_ID}")
-                                            mainHandler.post {
-                                                bannerLoaded = true
-                                                bannerFailedMsg = null
-                                                retryCount = 0
-                                                UnityAdsState.setBannerError(null)
-                                            }
-                                        }
+        if (isInPreview || activity == null) {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                shape = RoundedCornerShape(14.dp),
+                color = SlateGlass.copy(alpha = 0.7f),
+                border = BorderStroke(1.dp, GlassBorder.copy(alpha = 0.6f))
+            ) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "Unity Banner",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = TextMuted
+                    )
+                }
+            }
+        } else if (bannerActive) {
+            val widthPx = remember(context) {
+                TypedValue.applyDimension(
+                    TypedValue.COMPLEX_UNIT_DIP,
+                    320f,
+                    context.resources.displayMetrics
+                ).toInt()
+            }
+            val heightPx = remember(context) {
+                TypedValue.applyDimension(
+                    TypedValue.COMPLEX_UNIT_DIP,
+                    50f,
+                    context.resources.displayMetrics
+                ).toInt()
+            }
 
-                                        override fun onBannerFailedToLoad(
-                                            bannerAdView: BannerView?,
-                                            errorInfo: BannerErrorInfo?
-                                        ) {
-                                            val err = errorInfo?.errorMessage?.takeIf { it.isNotBlank() }
-                                                ?: errorInfo?.errorCode?.name
-                                                ?: "No fill"
-                                            Log.w("UnityBanner", "Banner failed: $err")
-                                            mainHandler.post {
-                                                bannerLoaded = false
-                                                bannerFailedMsg = err
-                                                UnityAdsState.setBannerError(err)
-                                            }
-                                        }
-                                    }
-                                }
-                                bannerViewRef = banner
-                                addView(
-                                    banner,
-                                    FrameLayout.LayoutParams(
-                                        FrameLayout.LayoutParams.WRAP_CONTENT,
-                                        FrameLayout.LayoutParams.WRAP_CONTENT,
-                                        Gravity.CENTER
-                                    )
-                                )
-                                mainHandler.post {
-                                    runCatching { banner.load() }.onFailure { err ->
-                                        val msg = err.message ?: err.javaClass.simpleName
-                                        Log.w("UnityBanner", "Banner load threw: $msg")
-                                        bannerLoaded = false
-                                        bannerFailedMsg = msg
-                                        UnityAdsState.setBannerError(msg)
-                                    }
+            key(reloadAttempt) {
+                val bannerView = remember(activity, reloadAttempt) {
+                    BannerView(
+                        activity,
+                        BuildConfig.UNITY_BANNER_ID,
+                        UnityBannerSize(320, 50)
+                    ).apply {
+                        layoutParams = ViewGroup.LayoutParams(widthPx, heightPx)
+                    }
+                }
+
+                DisposableEffect(bannerView) {
+                    var disposed = false
+                    var loadRequested = false
+
+                    fun triggerLoad() {
+                        if (disposed || loadRequested) return
+                        loadRequested = true
+                        Log.d("UnityBanner", "Loading banner: ${BuildConfig.UNITY_BANNER_ID}")
+                        runCatching { bannerView.load() }.onFailure { err ->
+                            val msg = "${BuildConfig.UNITY_BANNER_ID}: ${err.message ?: err.javaClass.simpleName}"
+                            Log.w("UnityBanner", "Banner load threw: $msg")
+                            mainHandler.post {
+                                if (!disposed) {
+                                    bannerLoaded = false
+                                    bannerFailedMsg = msg
+                                    UnityAdsState.setBannerError(msg)
                                 }
                             }
                         }
-                    )
+                    }
+
+                    bannerView.listener = object : BannerView.Listener() {
+                        override fun onBannerLoaded(bannerAdView: BannerView?) {
+                            Log.d("UnityBanner", "Banner loaded: ${BuildConfig.UNITY_BANNER_ID}")
+                            mainHandler.post {
+                                if (!disposed) {
+                                    bannerLoaded = true
+                                    bannerFailedMsg = null
+                                    retryCount = 0
+                                    UnityAdsState.setBannerError(null)
+                                }
+                            }
+                        }
+
+                        override fun onBannerShown(bannerAdView: BannerView?) {
+                            Log.d("UnityBanner", "Banner shown: ${BuildConfig.UNITY_BANNER_ID}")
+                            mainHandler.post {
+                                if (!disposed) {
+                                    bannerLoaded = true
+                                    bannerFailedMsg = null
+                                    UnityAdsState.setBannerError(null)
+                                }
+                            }
+                        }
+
+                        override fun onBannerFailedToLoad(
+                            bannerAdView: BannerView?,
+                            errorInfo: BannerErrorInfo?
+                        ) {
+                            val code = errorInfo?.errorCode?.name
+                            val detail = errorInfo?.errorMessage?.takeIf { it.isNotBlank() }
+                            val err = listOfNotNull(code, detail).joinToString(": ")
+                                .ifBlank { "No fill" }
+                            val fullErr = "${BuildConfig.UNITY_BANNER_ID} - $err"
+                            Log.w("UnityBanner", "Banner failed: $fullErr")
+                            mainHandler.post {
+                                if (!disposed) {
+                                    bannerLoaded = false
+                                    bannerFailedMsg = fullErr
+                                    UnityAdsState.setBannerError(fullErr)
+                                }
+                            }
+                        }
+                    }
+
+                    val attachListener = object : View.OnAttachStateChangeListener {
+                        override fun onViewAttachedToWindow(v: View) {
+                            v.post { triggerLoad() }
+                        }
+
+                        override fun onViewDetachedFromWindow(v: View) = Unit
+                    }
+                    bannerView.addOnAttachStateChangeListener(attachListener)
+                    if (bannerView.isAttachedToWindow) {
+                        bannerView.post { triggerLoad() }
+                    }
+
+                    onDispose {
+                        disposed = true
+                        bannerView.removeOnAttachStateChangeListener(attachListener)
+                        bannerView.listener = null
+                        runCatching { bannerView.destroy() }
+                    }
                 }
 
-                if (!bannerLoaded) {
-                    val label = bannerFailedMsg?.let { "Unity Ad: $it (Tap to retry)" }
-                        ?: "Loading Unity Ad..."
+                AndroidView(
+                    modifier = Modifier
+                        .width(320.dp)
+                        .height(50.dp),
+                    factory = {
+                        (bannerView.parent as? ViewGroup)?.removeView(bannerView)
+                        bannerView
+                    },
+                    update = { view ->
+                        val lp = view.layoutParams
+                        if (lp == null || lp.width != widthPx || lp.height != heightPx) {
+                            view.layoutParams = ViewGroup.LayoutParams(widthPx, heightPx)
+                        }
+                    }
+                )
+            }
+
+            if (!bannerLoaded) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable {
+                            retryCount = 0
+                            bannerFailedMsg = null
+                            UnityAdsState.requestRetry(context)
+                        },
+                    shape = RoundedCornerShape(14.dp),
+                    color = SlateGlass.copy(alpha = 0.88f),
+                    border = BorderStroke(1.dp, GlassBorder.copy(alpha = 0.6f))
+                ) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        val label = bannerFailedMsg?.let { "Banner: $it (Tap to retry)" }
+                            ?: "Loading Banner (${BuildConfig.UNITY_BANNER_ID})..."
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextMuted,
+                            maxLines = 2,
+                            textAlign = TextAlign.Center,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 10.dp)
+                        )
+                    }
+                }
+            }
+        } else {
+            Surface(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable {
+                        retryCount = 0
+                        bannerFailedMsg = null
+                        UnityAdsState.requestRetry(context)
+                    },
+                shape = RoundedCornerShape(14.dp),
+                color = SlateGlass.copy(alpha = 0.7f),
+                border = BorderStroke(1.dp, GlassBorder.copy(alpha = 0.6f))
+            ) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    val waitingText = when {
+                        !initError.isNullOrBlank() -> "Unity Ad: $initError (Tap to retry)"
+                        else -> statusMessage
+                    }
                     Text(
-                        text = label,
+                        text = waitingText,
                         style = MaterialTheme.typography.bodySmall,
                         color = TextMuted,
                         maxLines = 2,
@@ -485,20 +593,6 @@ fun AdBannerSlot(
                         modifier = Modifier.padding(horizontal = 10.dp)
                     )
                 }
-            } else {
-                val waitingText = when {
-                    !initError.isNullOrBlank() -> "Unity Ad: $initError"
-                    else -> statusMessage
-                }
-                Text(
-                    text = waitingText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextMuted,
-                    maxLines = 2,
-                    textAlign = TextAlign.Center,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 10.dp)
-                )
             }
         }
     }
