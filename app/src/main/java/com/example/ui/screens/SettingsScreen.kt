@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,7 +51,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
 import com.example.data.PlayerPreferences
+import com.example.data.UnityAdsState
 import com.example.model.AppLanguage
 import com.example.model.AppStrings
 import com.example.ui.components.AboutUsDialog
@@ -78,10 +81,14 @@ fun SettingsScreen(
     onSelectLanguage: (AppLanguage) -> Unit,
     onSetAdsEnabled: (Boolean) -> Unit,
     onSetInterstitialsEnabled: (Boolean) -> Unit,
+    onRetryAds: () -> Unit,
     onResetProgress: () -> Unit,
     onBack: () -> Unit
 ) {
     val strings = AppStrings.forLanguage(prefs.language)
+    val adsReady by UnityAdsState.isInitialized.collectAsState()
+    val adsStatus by UnityAdsState.statusMessage.collectAsState()
+    val bannerError by UnityAdsState.bannerError.collectAsState()
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showResetConfirm by remember { mutableStateOf(false) }
     var showPrivacyPolicy by remember { mutableStateOf(false) }
@@ -210,6 +217,24 @@ fun SettingsScreen(
                                 enabled = prefs.adsEnabled,
                                 onCheckedChange = onSetInterstitialsEnabled
                             )
+                        }
+                        Text(
+                            text = "Game ID: ${BuildConfig.UNITY_GAME_ID} • ${if (BuildConfig.UNITY_TEST_MODE) "Test Mode" else "Live"}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                        Text(
+                            text = "Status: $adsStatus${if (!bannerError.isNullOrBlank()) " • Banner: $bannerError" else ""}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (adsReady && bannerError.isNullOrBlank()) EmeraldMint else AmberGold
+                        )
+                        if (!adsReady || !bannerError.isNullOrBlank()) {
+                            TextButton(
+                                onClick = onRetryAds,
+                                modifier = Modifier.testTag("settings_retry_ads_button")
+                            ) {
+                                Text("Retry Unity Ads", color = AquaGlow)
+                            }
                         }
                     }
                 }

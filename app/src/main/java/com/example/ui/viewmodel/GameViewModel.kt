@@ -626,9 +626,14 @@ class GameViewModel(
                 }
             } else {
                 soundEngine.playInvalidMove()
-                _gameState.update {
-                    it.copy(toastMessage = "Ad unavailable right now — check internet or use coins.")
+                val detail = com.example.data.UnityAdsState.rewardedError.value
+                    ?: com.example.data.UnityAdsState.lastError.value
+                val msg = if (!detail.isNullOrBlank()) {
+                    "Ad unavailable ($detail)"
+                } else {
+                    "Ad unavailable right now — check internet or use coins."
                 }
+                _gameState.update { it.copy(toastMessage = msg) }
             }
         }
     }

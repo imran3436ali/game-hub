@@ -33,7 +33,7 @@ android {
     val unityBannerId = readEnvOrProp("UNITY_BANNER_ID", "BP_Banner_Android")
     val unityInterstitialId = readEnvOrProp("UNITY_INTERSTITIAL_ID", "BP_Interstitial_Android")
     val unityRewardedId = readEnvOrProp("UNITY_REWARDED_ID", "BP_Rewarded_Android")
-    val unityTestMode = readEnvOrProp("UNITY_TEST_MODE", "false").toBoolean()
+    val unityTestMode = readEnvOrProp("UNITY_TEST_MODE", "true").toBoolean()
 
     buildConfigField("String", "UNITY_GAME_ID", "\"$unityGameId\"")
     buildConfigField("String", "UNITY_BANNER_ID", "\"$unityBannerId\"")

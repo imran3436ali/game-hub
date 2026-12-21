@@ -37,6 +37,7 @@ object NavRoutes {
 class MainActivity : ComponentActivity() {
 
     private lateinit var soundEngine: SoundEngine
+    private lateinit var adManager: AdManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,7 +48,7 @@ class MainActivity : ComponentActivity() {
         val repository = GameRepository(db.gameDao(), settingsDataStore)
         soundEngine = SoundEngine()
         val hapticHelper = HapticHelper(applicationContext)
-        val adManager = AdManager().apply { initialize(applicationContext) }
+        adManager = AdManager().apply { initialize(applicationContext) }
         val factory = GameViewModel.Factory(repository, soundEngine, hapticHelper, adManager)
 
         setContent {
@@ -186,6 +187,10 @@ class MainActivity : ComponentActivity() {
                             onSelectLanguage = viewModel::setLanguage,
                             onSetAdsEnabled = viewModel::setAdsEnabled,
                             onSetInterstitialsEnabled = viewModel::setInterstitialBetweenLevels,
+                            onRetryAds = {
+                                com.example.data.UnityAdsState.requestRetry(applicationContext)
+                                adManager.ensureInitializedAndPreloaded(applicationContext)
+                            },
                             onResetProgress = viewModel::resetAllProgress,
                             onBack = {
                                 viewModel.playButtonClick()
@@ -213,6 +218,9 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         if (::soundEngine.isInitialized && soundEngine.musicEnabled) {
             soundEngine.startMusicIfNeeded()
+        }
+        if (::adManager.isInitialized) {
+            adManager.ensureInitializedAndPreloaded(applicationContext)
         }
     }
 }

@@ -16,7 +16,7 @@ To override these IDs or enable/disable **Test Mode**:
   - `UNITY_BANNER_ID`
   - `UNITY_INTERSTITIAL_ID`
   - `UNITY_REWARDED_ID`
-  - `UNITY_TEST_MODE` (`true` for safe test ads before Play Store release, `false` for live ads)
+  - `UNITY_TEST_MODE` (defaults to `true` so test ads load before Google Play release; set to `false` for live Play Store ads)
 
 ## Building an APK on GitHub (Automatic)
 

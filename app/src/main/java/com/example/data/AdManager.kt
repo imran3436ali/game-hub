@@ -2,6 +2,8 @@ package com.example.data
 
 import android.app.Activity
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import com.example.BuildConfig
 import com.unity3d.ads.IUnityAdsInitializationListener
@@ -10,17 +12,71 @@ import com.unity3d.ads.IUnityAdsShowListener
 import com.unity3d.ads.UnityAds
 import com.unity3d.ads.UnityAdsShowOptions
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 object UnityAdsState {
     private val _isInitialized = MutableStateFlow(false)
     val isInitialized: StateFlow<Boolean> = _isInitialized.asStateFlow()
 
-    internal fun markInitialized(ready: Boolean) {
+    private val _statusMessage = MutableStateFlow("Initializing Unity Ads...")
+    val statusMessage: StateFlow<String> = _statusMessage.asStateFlow()
+
+    private val _lastError = MutableStateFlow<String?>(null)
+    val lastError: StateFlow<String?> = _lastError.asStateFlow()
+
+    private val _bannerError = MutableStateFlow<String?>(null)
+    val bannerError: StateFlow<String?> = _bannerError.asStateFlow()
+
+    private val _rewardedError = MutableStateFlow<String?>(null)
+    val rewardedError: StateFlow<String?> = _rewardedError.asStateFlow()
+
+    private val _bannerRetryTick = MutableStateFlow(0)
+    val bannerRetryTick: StateFlow<Int> = _bannerRetryTick.asStateFlow()
+
+    @Volatile
+    private var initRetryAction: ((Context) -> Unit)? = null
+
+    internal fun registerInitRetryAction(action: (Context) -> Unit) {
+        initRetryAction = action
+    }
+
+    fun requestRetry(context: Context) {
+        _bannerError.value = null
+        _bannerRetryTick.value++
+        if (!UnityAds.isInitialized) {
+            initRetryAction?.invoke(context.applicationContext)
+        }
+    }
+
+    internal fun markInitialized(ready: Boolean, status: String? = null) {
         _isInitialized.value = ready
+        if (ready) {
+            _lastError.value = null
+            _statusMessage.value = status ?: "Ready (${if (BuildConfig.UNITY_TEST_MODE) "Test Mode" else "Live"})"
+        } else if (status != null) {
+            _statusMessage.value = status
+        }
+    }
+
+    internal fun setLastError(message: String?) {
+        _lastError.value = message
+        if (!message.isNullOrBlank()) {
+            _statusMessage.value = message
+        }
+    }
+
+    fun setBannerError(message: String?) {
+        _bannerError.value = message
+    }
+
+    internal fun setRewardedError(message: String?) {
+        _rewardedError.value = message
     }
 }
 
@@ -47,8 +103,15 @@ class AdManager(
 ) {
     private companion object {
         const val TAG = "UnityAdManager"
+        const val MAX_AUTO_RETRIES = 3
+        val RETRY_DELAYS_MS = longArrayOf(2500L, 6000L, 12000L)
     }
 
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val waitersLock = Any()
+    private val rewardedLoadWaiters = mutableListOf<CompletableDeferred<Boolean>>()
+
+    @Volatile
     private var initStarted = false
     @Volatile
     private var isInterstitialLoaded = false
@@ -58,44 +121,174 @@ class AdManager(
     private var isLoadingInterstitial = false
     @Volatile
     private var isLoadingRewarded = false
+
+    private var initRetryAttempts = 0
+    private var interstitialRetryAttempts = 0
+    private var rewardedRetryAttempts = 0
+    private var pendingInitRetry: Runnable? = null
+    private var pendingInterstitialRetry: Runnable? = null
+    private var pendingRewardedRetry: Runnable? = null
     private var levelsCompletedSinceInterstitial = 0
 
-    fun initialize(context: Context) {
-        if (UnityAds.isInitialized) {
+    private fun runOnMain(block: () -> Unit) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            block()
+        } else {
+            mainHandler.post(block)
+        }
+    }
+
+    private fun formatLoadError(error: UnityAds.UnityAdsLoadError, message: String): String {
+        val cleanMsg = message.trim()
+        return when {
+            cleanMsg.isNotEmpty() -> "${error.name}: $cleanMsg"
+            else -> error.name
+        }
+    }
+
+    private fun formatShowError(error: UnityAds.UnityAdsShowError, message: String): String {
+        val cleanMsg = message.trim()
+        return when {
+            cleanMsg.isNotEmpty() -> "${error.name}: $cleanMsg"
+            else -> error.name
+        }
+    }
+
+    fun initialize(context: Context, resetRetries: Boolean = false) {
+        val appContext = context.applicationContext
+        UnityAdsState.registerInitRetryAction { ctx ->
+            initialize(ctx, resetRetries = true)
+        }
+        if (resetRetries) {
+            initRetryAttempts = 0
+            interstitialRetryAttempts = 0
+            rewardedRetryAttempts = 0
+        }
+
+        val gameId = config.gameId.trim()
+        if (gameId.isEmpty()) {
+            val msg = "Unity Game ID is empty"
+            Log.e(TAG, msg)
+            UnityAdsState.setLastError(msg)
+            return
+        }
+
+        runOnMain {
+            if (UnityAds.isInitialized) {
+                pendingInitRetry?.let { mainHandler.removeCallbacks(it) }
+                pendingInitRetry = null
+                UnityAdsState.markInitialized(true)
+                preloadInterstitial()
+                preloadRewarded()
+                return@runOnMain
+            }
+            if (initStarted) return@runOnMain
+            initStarted = true
+            UnityAdsState.markInitialized(false, "Initializing Unity Ads...")
+
+            runCatching {
+                UnityAds.initialize(
+                    appContext,
+                    gameId,
+                    config.testMode,
+                    object : IUnityAdsInitializationListener {
+                        override fun onInitializationComplete() {
+                            Log.d(TAG, "Unity Ads initialized (gameId=$gameId, testMode=${config.testMode})")
+                            initStarted = false
+                            initRetryAttempts = 0
+                            pendingInitRetry?.let { mainHandler.removeCallbacks(it) }
+                            pendingInitRetry = null
+                            UnityAdsState.markInitialized(true)
+                            preloadInterstitial()
+                            preloadRewarded()
+                        }
+
+                        override fun onInitializationFailed(
+                            error: UnityAds.UnityAdsInitializationError?,
+                            message: String?
+                        ) {
+                            val errText = buildString {
+                                append("Init failed")
+                                if (error != null) append(" (${error.name})")
+                                if (!message.isNullOrBlank()) append(": ${message.trim()}")
+                            }
+                            Log.e(TAG, errText)
+                            initStarted = false
+                            UnityAdsState.markInitialized(false, errText)
+                            UnityAdsState.setLastError(errText)
+                            scheduleInitRetry(appContext)
+                        }
+                    }
+                )
+            }.onFailure { throwable ->
+                val errText = "Init error: ${throwable.message ?: throwable.javaClass.simpleName}"
+                Log.e(TAG, errText, throwable)
+                initStarted = false
+                UnityAdsState.setLastError(errText)
+                scheduleInitRetry(appContext)
+            }
+        }
+    }
+
+    fun ensureInitializedAndPreloaded(context: Context) {
+        if (!UnityAds.isInitialized) {
+            initialize(context, resetRetries = false)
+        } else {
             UnityAdsState.markInitialized(true)
             preloadInterstitial()
             preloadRewarded()
-            return
         }
-        if (initStarted) return
-        initStarted = true
+    }
 
-        runCatching {
-            UnityAds.initialize(
-                context.applicationContext,
-                config.gameId,
-                config.testMode,
-                object : IUnityAdsInitializationListener {
-                    override fun onInitializationComplete() {
-                        Log.d(TAG, "Unity Ads initialized (gameId=${config.gameId}, testMode=${config.testMode})")
-                        UnityAdsState.markInitialized(true)
-                        preloadInterstitial()
-                        preloadRewarded()
-                    }
+    private fun scheduleInitRetry(appContext: Context) {
+        if (initRetryAttempts >= MAX_AUTO_RETRIES) return
+        val delayMs = RETRY_DELAYS_MS[initRetryAttempts.coerceAtMost(RETRY_DELAYS_MS.lastIndex)]
+        initRetryAttempts++
+        pendingInitRetry?.let { mainHandler.removeCallbacks(it) }
+        val runnable = Runnable {
+            pendingInitRetry = null
+            if (!UnityAds.isInitialized) {
+                Log.d(TAG, "Retrying Unity Ads init (attempt $initRetryAttempts/$MAX_AUTO_RETRIES)")
+                initialize(appContext, resetRetries = false)
+            }
+        }
+        pendingInitRetry = runnable
+        mainHandler.postDelayed(runnable, delayMs)
+    }
 
-                    override fun onInitializationFailed(
-                        error: UnityAds.UnityAdsInitializationError?,
-                        message: String?
-                    ) {
-                        Log.e(TAG, "Unity Ads init failed: $error - $message")
-                        initStarted = false
-                        UnityAdsState.markInitialized(false)
-                    }
-                }
-            )
-        }.onFailure { throwable ->
-            Log.e(TAG, "Unity Ads initialize threw exception", throwable)
-            initStarted = false
+    private fun scheduleInterstitialRetry() {
+        if (interstitialRetryAttempts >= MAX_AUTO_RETRIES) return
+        val delayMs = RETRY_DELAYS_MS[interstitialRetryAttempts.coerceAtMost(RETRY_DELAYS_MS.lastIndex)]
+        interstitialRetryAttempts++
+        pendingInterstitialRetry?.let { mainHandler.removeCallbacks(it) }
+        val runnable = Runnable {
+            pendingInterstitialRetry = null
+            preloadInterstitial()
+        }
+        pendingInterstitialRetry = runnable
+        mainHandler.postDelayed(runnable, delayMs)
+    }
+
+    private fun scheduleRewardedRetry() {
+        if (rewardedRetryAttempts >= MAX_AUTO_RETRIES) return
+        val delayMs = RETRY_DELAYS_MS[rewardedRetryAttempts.coerceAtMost(RETRY_DELAYS_MS.lastIndex)]
+        rewardedRetryAttempts++
+        pendingRewardedRetry?.let { mainHandler.removeCallbacks(it) }
+        val runnable = Runnable {
+            pendingRewardedRetry = null
+            preloadRewarded()
+        }
+        pendingRewardedRetry = runnable
+        mainHandler.postDelayed(runnable, delayMs)
+    }
+
+    private fun completeRewardedWaiters(success: Boolean) {
+        val snapshot = synchronized(waitersLock) {
+            if (rewardedLoadWaiters.isEmpty()) return
+            rewardedLoadWaiters.toList().also { rewardedLoadWaiters.clear() }
+        }
+        snapshot.forEach { deferred ->
+            if (!deferred.isCompleted) deferred.complete(success)
         }
     }
 
@@ -117,37 +310,43 @@ class AdManager(
     }
 
     fun preloadInterstitial() {
-        if (!UnityAds.isInitialized || isLoadingInterstitial || isInterstitialLoaded) return
-        isLoadingInterstitial = true
-        runCatching {
-            UnityAds.load(
-                config.interstitialUnitId,
-                object : IUnityAdsLoadListener {
-                    override fun onUnityAdsAdLoaded(placementId: String) {
-                        Log.d(TAG, "Interstitial loaded: $placementId")
-                        isInterstitialLoaded = true
-                        isLoadingInterstitial = false
-                    }
+        runOnMain {
+            if (!UnityAds.isInitialized || isLoadingInterstitial || isInterstitialLoaded) return@runOnMain
+            isLoadingInterstitial = true
+            runCatching {
+                UnityAds.load(
+                    config.interstitialUnitId,
+                    object : IUnityAdsLoadListener {
+                        override fun onUnityAdsAdLoaded(placementId: String) {
+                            Log.d(TAG, "Interstitial loaded: $placementId")
+                            interstitialRetryAttempts = 0
+                            isInterstitialLoaded = true
+                            isLoadingInterstitial = false
+                        }
 
-                    override fun onUnityAdsFailedToLoad(
-                        placementId: String,
-                        error: UnityAds.UnityAdsLoadError,
-                        message: String
-                    ) {
-                        Log.w(TAG, "Interstitial failed to load ($placementId): $error - $message")
-                        isInterstitialLoaded = false
-                        isLoadingInterstitial = false
+                        override fun onUnityAdsFailedToLoad(
+                            placementId: String,
+                            error: UnityAds.UnityAdsLoadError,
+                            message: String
+                        ) {
+                            Log.w(TAG, "Interstitial failed to load ($placementId): ${formatLoadError(error, message)}")
+                            isInterstitialLoaded = false
+                            isLoadingInterstitial = false
+                            scheduleInterstitialRetry()
+                        }
                     }
-                }
-            )
-        }.onFailure {
-            isInterstitialLoaded = false
-            isLoadingInterstitial = false
+                )
+            }.onFailure { throwable ->
+                Log.w(TAG, "Interstitial load threw exception", throwable)
+                isInterstitialLoaded = false
+                isLoadingInterstitial = false
+                scheduleInterstitialRetry()
+            }
         }
     }
 
     fun showInterstitialIfReady(activity: Activity?, onDismissed: () -> Unit): Boolean {
-        if (activity == null || !UnityAds.isInitialized) {
+        if (activity == null || activity.isFinishing || activity.isDestroyed || !UnityAds.isInitialized) {
             return false
         }
         if (!isInterstitialLoaded) {
@@ -162,9 +361,9 @@ class AdManager(
                 error: UnityAds.UnityAdsShowError,
                 message: String
             ) {
-                Log.w(TAG, "Interstitial failed to show ($placementId): $error - $message")
+                Log.w(TAG, "Interstitial failed to show ($placementId): ${formatShowError(error, message)}")
                 preloadInterstitial()
-                onDismissed()
+                runOnMain { onDismissed() }
             }
 
             override fun onUnityAdsShowStart(placementId: String) {
@@ -181,79 +380,41 @@ class AdManager(
             ) {
                 Log.d(TAG, "Interstitial completed ($placementId): $state")
                 preloadInterstitial()
-                onDismissed()
+                runOnMain { onDismissed() }
             }
         }
 
         return runCatching {
-            UnityAds.show(activity, config.interstitialUnitId, UnityAdsShowOptions(), showListener)
+            runOnMain {
+                if (activity.isFinishing || activity.isDestroyed) {
+                    onDismissed()
+                } else {
+                    UnityAds.show(activity, config.interstitialUnitId, UnityAdsShowOptions(), showListener)
+                }
+            }
             true
         }.getOrElse {
+            Log.e(TAG, "Interstitial show threw exception", it)
             preloadInterstitial()
             false
         }
     }
 
     fun preloadRewarded() {
-        if (!UnityAds.isInitialized || isLoadingRewarded || isRewardedLoaded) return
-        isLoadingRewarded = true
-        runCatching {
-            UnityAds.load(
-                config.rewardedUnitId,
-                object : IUnityAdsLoadListener {
-                    override fun onUnityAdsAdLoaded(placementId: String) {
-                        Log.d(TAG, "Rewarded loaded: $placementId")
-                        isRewardedLoaded = true
-                        isLoadingRewarded = false
-                    }
-
-                    override fun onUnityAdsFailedToLoad(
-                        placementId: String,
-                        error: UnityAds.UnityAdsLoadError,
-                        message: String
-                    ) {
-                        Log.w(TAG, "Rewarded failed to load ($placementId): $error - $message")
-                        isRewardedLoaded = false
-                        isLoadingRewarded = false
-                    }
-                }
-            )
-        }.onFailure {
-            isRewardedLoaded = false
-            isLoadingRewarded = false
-        }
-    }
-
-    suspend fun showRewardedAd(
-        activity: Activity?,
-        onLoadingProgress: (Float) -> Unit
-    ): Boolean {
-        if (activity == null) return false
-        if (!UnityAds.isInitialized) {
-            initialize(activity.applicationContext)
-            onLoadingProgress(0.25f)
-            val becameReady = withTimeoutOrNull(5000L) {
-                UnityAdsState.isInitialized.collect { ready ->
-                    if (ready) throw InitReadySignal()
-                }
-            } == null && UnityAds.isInitialized
-            if (!becameReady) return false
-        }
-
-        onLoadingProgress(0.45f)
-
-        if (!isRewardedLoaded) {
-            val loaded = CompletableDeferred<Boolean>()
+        runOnMain {
+            if (!UnityAds.isInitialized || isLoadingRewarded || isRewardedLoaded) return@runOnMain
             isLoadingRewarded = true
             runCatching {
                 UnityAds.load(
                     config.rewardedUnitId,
                     object : IUnityAdsLoadListener {
                         override fun onUnityAdsAdLoaded(placementId: String) {
-                            Log.d(TAG, "Rewarded loaded on demand: $placementId")
+                            Log.d(TAG, "Rewarded loaded: $placementId")
+                            rewardedRetryAttempts = 0
                             isRewardedLoaded = true
                             isLoadingRewarded = false
-                            if (!loaded.isCompleted) loaded.complete(true)
+                            UnityAdsState.setRewardedError(null)
+                            completeRewardedWaiters(true)
                         }
 
                         override fun onUnityAdsFailedToLoad(
@@ -261,21 +422,77 @@ class AdManager(
                             error: UnityAds.UnityAdsLoadError,
                             message: String
                         ) {
-                            Log.w(TAG, "Rewarded on-demand load failed ($placementId): $error - $message")
+                            val err = formatLoadError(error, message)
+                            Log.w(TAG, "Rewarded failed to load ($placementId): $err")
                             isRewardedLoaded = false
                             isLoadingRewarded = false
-                            if (!loaded.isCompleted) loaded.complete(false)
+                            UnityAdsState.setRewardedError(err)
+                            completeRewardedWaiters(false)
+                            scheduleRewardedRetry()
                         }
                     }
                 )
-            }.onFailure {
+            }.onFailure { throwable ->
+                val err = throwable.message ?: throwable.javaClass.simpleName
+                Log.w(TAG, "Rewarded load threw exception: $err", throwable)
                 isRewardedLoaded = false
                 isLoadingRewarded = false
-                if (!loaded.isCompleted) loaded.complete(false)
+                UnityAdsState.setRewardedError(err)
+                completeRewardedWaiters(false)
+                scheduleRewardedRetry()
+            }
+        }
+    }
+
+    suspend fun showRewardedAd(
+        activity: Activity?,
+        onLoadingProgress: (Float) -> Unit
+    ): Boolean {
+        if (activity == null || activity.isFinishing || activity.isDestroyed) {
+            UnityAdsState.setRewardedError("Activity unavailable")
+            return false
+        }
+
+        UnityAdsState.setRewardedError(null)
+
+        if (!UnityAds.isInitialized) {
+            initialize(activity.applicationContext, resetRetries = true)
+            onLoadingProgress(0.25f)
+            val becameReady = withTimeoutOrNull(6000L) {
+                UnityAdsState.isInitialized.first { it }
+            } == true || UnityAds.isInitialized
+            if (!becameReady) {
+                if (UnityAdsState.rewardedError.value.isNullOrBlank()) {
+                    UnityAdsState.setRewardedError(
+                        UnityAdsState.lastError.value ?: "Unity Ads initialization timed out"
+                    )
+                }
+                return false
+            }
+        }
+
+        onLoadingProgress(0.45f)
+
+        if (!isRewardedLoaded) {
+            val waiter = CompletableDeferred<Boolean>()
+            val shouldStartLoad = synchronized(waitersLock) {
+                rewardedLoadWaiters.add(waiter)
+                !isLoadingRewarded
+            }
+            if (shouldStartLoad) {
+                pendingRewardedRetry?.let { mainHandler.removeCallbacks(it) }
+                pendingRewardedRetry = null
+                preloadRewarded()
             }
             onLoadingProgress(0.75f)
-            val ok = withTimeoutOrNull(6000L) { loaded.await() } ?: false
-            if (!ok) return false
+            val ok = withTimeoutOrNull(7000L) { waiter.await() }
+            if (ok != true) {
+                synchronized(waitersLock) { rewardedLoadWaiters.remove(waiter) }
+                if (ok == null && UnityAdsState.rewardedError.value.isNullOrBlank()) {
+                    UnityAdsState.setRewardedError("Rewarded ad timed out")
+                }
+                return false
+            }
         }
 
         val rewardEarned = CompletableDeferred<Boolean>()
@@ -287,7 +504,9 @@ class AdManager(
                 error: UnityAds.UnityAdsShowError,
                 message: String
             ) {
-                Log.w(TAG, "Rewarded failed to show ($placementId): $error - $message")
+                val err = formatShowError(error, message)
+                Log.w(TAG, "Rewarded failed to show ($placementId): $err")
+                UnityAdsState.setRewardedError(err)
                 preloadRewarded()
                 if (!rewardEarned.isCompleted) rewardEarned.complete(false)
             }
@@ -313,18 +532,24 @@ class AdManager(
         }
 
         onLoadingProgress(1f)
-        val launched = runCatching {
-            UnityAds.show(activity, config.rewardedUnitId, UnityAdsShowOptions(), showListener)
-            true
-        }.getOrElse {
-            Log.e(TAG, "UnityAds.show threw exception", it)
-            preloadRewarded()
-            false
+        val launched = withContext(Dispatchers.Main.immediate) {
+            if (activity.isFinishing || activity.isDestroyed) {
+                UnityAdsState.setRewardedError("Activity unavailable")
+                return@withContext false
+            }
+            runCatching {
+                UnityAds.show(activity, config.rewardedUnitId, UnityAdsShowOptions(), showListener)
+                true
+            }.getOrElse {
+                val err = it.message ?: it.javaClass.simpleName
+                Log.e(TAG, "UnityAds.show threw exception: $err", it)
+                UnityAdsState.setRewardedError(err)
+                preloadRewarded()
+                false
+            }
         }
         if (!launched) return false
 
         return rewardEarned.await()
     }
-
-    private class InitReadySignal : Exception()
 }
