@@ -77,29 +77,35 @@ class PuzzleEngineTest {
     }
 
     @Test
-    fun `difficulty categories and multi-language strings cover all tiers`() {
-        assertEquals(DifficultyCategory.BEGINNER, DifficultyCategory.forLevel(1))
-        assertEquals(DifficultyCategory.BEGINNER, DifficultyCategory.forLevel(50))
-        assertEquals(DifficultyCategory.EASY, DifficultyCategory.forLevel(51))
-        assertEquals(DifficultyCategory.MEDIUM, DifficultyCategory.forLevel(150))
-        assertEquals(DifficultyCategory.HARD, DifficultyCategory.forLevel(250))
-        assertEquals(DifficultyCategory.EXPERT, DifficultyCategory.forLevel(350))
-        assertEquals(DifficultyCategory.MASTER, DifficultyCategory.forLevel(450))
-        assertEquals(DifficultyCategory.ENDLESS, DifficultyCategory.forLevel(501))
+    fun `difficulty categories and multi-language strings cover all 6 tiers`() {
+        assertEquals(DifficultyCategory.EASY, DifficultyCategory.forLevel(1))
+        assertEquals(DifficultyCategory.EASY, DifficultyCategory.forLevel(50))
+        assertEquals(DifficultyCategory.NORMAL, DifficultyCategory.forLevel(51))
+        assertEquals(DifficultyCategory.NORMAL, DifficultyCategory.forLevel(150))
+        assertEquals(DifficultyCategory.MEDIUM, DifficultyCategory.forLevel(151))
+        assertEquals(DifficultyCategory.MEDIUM, DifficultyCategory.forLevel(300))
+        assertEquals(DifficultyCategory.HARD, DifficultyCategory.forLevel(301))
+        assertEquals(DifficultyCategory.HARD, DifficultyCategory.forLevel(500))
+        assertEquals(DifficultyCategory.EXPERT, DifficultyCategory.forLevel(501))
+        assertEquals(DifficultyCategory.EXPERT, DifficultyCategory.forLevel(750))
+        assertEquals(DifficultyCategory.MASTER, DifficultyCategory.forLevel(751))
+        assertEquals(DifficultyCategory.MASTER, DifficultyCategory.forLevel(1000))
 
         AppLanguage.entries.forEach { lang ->
             val strings = AppStrings.forLanguage(lang)
             assertTrue(strings.playNow.isNotBlank())
             assertTrue(strings.settings.isNotBlank())
+            assertTrue(strings.pause.isNotBlank())
         }
     }
 
     @Test
-    fun `all 550 campaign levels are valid and solvable`() {
+    fun `all 1000 campaign levels are valid and solvable`() {
+        assertEquals(1000, LevelGenerator.TOTAL_CAMPAIGN_LEVELS)
         val signatures = mutableSetOf<String>()
         for (level in 1..LevelGenerator.TOTAL_CAMPAIGN_LEVELS) {
             val spec = LevelGenerator.getStandardLevel(level)
-            assertEquals("Level $level color count mismatch", spec.colorCount * 4, spec.tubes.sumOf { it.layers.size })
+            assertEquals("Level $level nut count mismatch", spec.colorCount * 4, spec.tubes.sumOf { it.layers.size })
             assertFalse("Level $level should not start solved", PuzzleEngine.isLevelSolved(spec.tubes))
 
             val counts = spec.tubes.flatMap { it.layers }.groupingBy { it }.eachCount()
@@ -119,7 +125,7 @@ class PuzzleEngineTest {
 
             signatures.add(spec.tubes.joinToString("|") { it.layers.joinToString("") { c -> c.code } })
         }
-        assertTrue("Expected high variety across 550 levels", signatures.size >= 545)
+        assertTrue("Expected unique boards across 1000 levels (got ${signatures.size})", signatures.size >= 990)
     }
 
     @Test

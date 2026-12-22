@@ -171,6 +171,13 @@ class MainActivity : ComponentActivity() {
                             onTryShowInterstitial = {
                                 viewModel.tryShowInterstitial(this@MainActivity)
                             },
+                            onSetPaused = viewModel::setPaused,
+                            onToggleSound = viewModel::toggleSound,
+                            onToggleMusic = viewModel::toggleMusic,
+                            onOpenSettings = {
+                                viewModel.playButtonClick()
+                                navController.navigate(NavRoutes.SETTINGS)
+                            },
                             onBackHome = {
                                 viewModel.playButtonClick()
                                 navController.popBackStack(NavRoutes.HOME, inclusive = false)

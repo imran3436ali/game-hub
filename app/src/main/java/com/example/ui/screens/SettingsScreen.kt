@@ -241,21 +241,21 @@ fun SettingsScreen(
                         )
                         if (!bannerError.isNullOrBlank()) {
                             Text(
-                                text = "Banner Error: $bannerError",
+                                text = "Banner: $bannerError",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = AmberGold
                             )
                         }
                         if (!interstitialError.isNullOrBlank()) {
                             Text(
-                                text = "Interstitial Error: $interstitialError",
+                                text = "Interstitial: $interstitialError",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = AmberGold
                             )
                         }
                         if (!rewardedError.isNullOrBlank()) {
                             Text(
-                                text = "Rewarded Error: $rewardedError",
+                                text = "Rewarded: $rewardedError",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = AmberGold
                             )
@@ -273,7 +273,7 @@ fun SettingsScreen(
 
                 SettingsActionRow(
                     title = strings.privacyPolicy,
-                    subtitle = "Offline storage & ad preferences",
+                    subtitle = "Local storage & ad preferences",
                     icon = Icons.Rounded.PrivacyTip,
                     accent = EmeraldMint,
                     onClick = { showPrivacyPolicy = true },
@@ -282,7 +282,7 @@ fun SettingsScreen(
 
                 SettingsActionRow(
                     title = strings.aboutGame,
-                    subtitle = "Color Sort Master • v1.0",
+                    subtitle = "Screw Sort 3D • v1.0",
                     icon = Icons.Rounded.Info,
                     accent = VioletNeon,
                     onClick = { showAbout = true },
@@ -380,7 +380,7 @@ fun SettingsScreen(
             title = { Text("Privacy Policy", color = TextPrimary) },
             text = {
                 Text(
-                    "Color Sort Master works 100% offline. Your level progress, stars, coins, and preferences are stored strictly on your device using Room and DataStore. No personal data is collected or transmitted. Optional Unity Ads slots can be configured or disabled in Settings.",
+                    "Screw Sort 3D saves your progress, stars, coins, and preferences strictly on your device using Room and DataStore. No personal data is collected by the app. Optional Unity Ads slots can be configured or disabled in Settings.",
                     color = TextSecondary
                 )
             },

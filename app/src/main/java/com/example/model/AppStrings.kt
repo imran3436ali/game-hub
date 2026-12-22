@@ -34,19 +34,21 @@ data class LocalizedStrings(
     val privacyPolicy: String,
     val aboutGame: String,
     val colorblindLabels: String,
-    val backToHome: String
+    val backToHome: String,
+    val pause: String,
+    val resume: String
 )
 
 object AppStrings {
     fun forLanguage(lang: AppLanguage): LocalizedStrings = when (lang) {
         AppLanguage.ENGLISH -> LocalizedStrings(
-            appTitle = "Color Sort Master",
-            subtitle = "Water Puzzle • 550+ Levels",
+            appTitle = "Screw Sort 3D",
+            subtitle = "3D Bolt Puzzle • 1000 Levels",
             playNow = "Play",
             continueLevel = "Continue Level",
             levelSelection = "Levels",
             dailyChallenge = "Daily Challenge",
-            dualPourMode = "Dual Pour",
+            dualPourMode = "Dual Bolt",
             freePractice = "Free Practice",
             settings = "Settings",
             howToPlay = "How to Play",
@@ -58,8 +60,8 @@ object AppStrings {
             undo = "Undo",
             hint = "Hint",
             restart = "Restart",
-            extraTube = "+Tube",
-            dualPourPower = "Dual Pour",
+            extraTube = "+Bolt",
+            dualPourPower = "Dual Bolt",
             levelComplete = "Level Complete!",
             nextLevel = "Next Level",
             replay = "Replay",
@@ -73,16 +75,18 @@ object AppStrings {
             privacyPolicy = "Privacy Policy",
             aboutGame = "About Game",
             colorblindLabels = "Color Symbol Labels",
-            backToHome = "Home"
+            backToHome = "Home",
+            pause = "Pause",
+            resume = "Resume"
         )
         AppLanguage.SPANISH -> LocalizedStrings(
-            appTitle = "Color Sort Master",
-            subtitle = "Puzle de Agua • 550+ Niveles",
+            appTitle = "Screw Sort 3D",
+            subtitle = "Puzle de Tuercas • 1000 Niveles",
             playNow = "Jugar",
             continueLevel = "Continuar Nivel",
             levelSelection = "Niveles",
             dailyChallenge = "Reto Diario",
-            dualPourMode = "Doble Vertido",
+            dualPourMode = "Doble Perno",
             freePractice = "Práctica Libre",
             settings = "Ajustes",
             howToPlay = "Cómo Jugar",
@@ -94,7 +98,7 @@ object AppStrings {
             undo = "Deshacer",
             hint = "Pista",
             restart = "Reiniciar",
-            extraTube = "+Tubo",
+            extraTube = "+Perno",
             dualPourPower = "Doble",
             levelComplete = "¡Nivel Completado!",
             nextLevel = "Siguiente",
@@ -109,16 +113,18 @@ object AppStrings {
             privacyPolicy = "Política de Privacidad",
             aboutGame = "Acerca del Juego",
             colorblindLabels = "Etiquetas de Color",
-            backToHome = "Inicio"
+            backToHome = "Inicio",
+            pause = "Pausa",
+            resume = "Continuar"
         )
         AppLanguage.FRENCH -> LocalizedStrings(
-            appTitle = "Color Sort Master",
-            subtitle = "Puzzle d'Eau • 550+ Niveaux",
+            appTitle = "Screw Sort 3D",
+            subtitle = "Puzzle Boulons • 1000 Niveaux",
             playNow = "Jouer",
             continueLevel = "Continuer Niveau",
             levelSelection = "Niveaux",
             dailyChallenge = "Défi Quotidien",
-            dualPourMode = "Double Versement",
+            dualPourMode = "Double Boulon",
             freePractice = "Pratique Libre",
             settings = "Paramètres",
             howToPlay = "Comment Jouer",
@@ -130,7 +136,7 @@ object AppStrings {
             undo = "Annuler",
             hint = "Indice",
             restart = "Recommencer",
-            extraTube = "+Tube",
+            extraTube = "+Boulon",
             dualPourPower = "Double",
             levelComplete = "Niveau Terminé !",
             nextLevel = "Niveau Suivant",
@@ -145,16 +151,18 @@ object AppStrings {
             privacyPolicy = "Confidentialité",
             aboutGame = "À Propos du Jeu",
             colorblindLabels = "Symboles de Couleur",
-            backToHome = "Accueil"
+            backToHome = "Accueil",
+            pause = "Pause",
+            resume = "Reprendre"
         )
         AppLanguage.HINDI -> LocalizedStrings(
-            appTitle = "Color Sort Master",
-            subtitle = "वाटर पज़ल • 550+ लेवल",
+            appTitle = "Screw Sort 3D",
+            subtitle = "बोल्ट पज़ल • 1000 लेवल",
             playNow = "खेलें",
             continueLevel = "जारी रखें लेवल",
             levelSelection = "लेवल चुनें",
             dailyChallenge = "दैनिक चुनौती",
-            dualPourMode = "डुअल पोर",
+            dualPourMode = "डुअल बोल्ट",
             freePractice = "फ्री प्रैक्टिस",
             settings = "सेटिंग्स",
             howToPlay = "कैसे खेलें",
@@ -166,7 +174,7 @@ object AppStrings {
             undo = "पूर्ववत",
             hint = "संकेत",
             restart = "रीस्टार्ट",
-            extraTube = "+ट्यूब",
+            extraTube = "+बोल्ट",
             dualPourPower = "डुअल",
             levelComplete = "लेवल पूरा हुआ!",
             nextLevel = "अगला लेवल",
@@ -181,16 +189,18 @@ object AppStrings {
             privacyPolicy = "गोपनीयता नीति",
             aboutGame = "गेम के बारे में",
             colorblindLabels = "रंग प्रतीक लेबल",
-            backToHome = "होम"
+            backToHome = "होम",
+            pause = "रोकें",
+            resume = "जारी रखें"
         )
         AppLanguage.ARABIC -> LocalizedStrings(
-            appTitle = "Color Sort Master",
-            subtitle = "لغز الماء • +550 مستوى",
+            appTitle = "Screw Sort 3D",
+            subtitle = "لغز البراغي • 1000 مستوى",
             playNow = "العب",
             continueLevel = "متابعة المستوى",
             levelSelection = "المستويات",
             dailyChallenge = "التحدي اليومي",
-            dualPourMode = "الصب المزدوج",
+            dualPourMode = "مسمار مزدوج",
             freePractice = "تدريب حر",
             settings = "الإعدادات",
             howToPlay = "طريقة اللعب",
@@ -202,7 +212,7 @@ object AppStrings {
             undo = "تراجع",
             hint = "تلميح",
             restart = "إعادة",
-            extraTube = "+أنبوب",
+            extraTube = "+برغي",
             dualPourPower = "مزدوج",
             levelComplete = "اكتمل المستوى!",
             nextLevel = "المستوى التالي",
@@ -217,7 +227,9 @@ object AppStrings {
             privacyPolicy = "سياسة الخصوصية",
             aboutGame = "حول اللعبة",
             colorblindLabels = "رموز الألوان",
-            backToHome = "الرئيسية"
+            backToHome = "الرئيسية",
+            pause = "إيقاف",
+            resume = "متابعة"
         )
     }
 }

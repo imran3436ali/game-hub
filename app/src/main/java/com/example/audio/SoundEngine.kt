@@ -30,64 +30,86 @@ class SoundEngine {
 
     fun playButtonClick() {
         if (!soundEnabled) return
-        playTone(frequency = 680.0, durationMs = 45, volume = 0.22f, decay = 18.0)
+        playMetallicTone(frequency = 720.0, overtone = 1440.0, durationMs = 42, volume = 0.22f, decay = 22.0)
     }
 
+    // Crisp metallic ratchet lift sound when picking a nut off a bolt
     fun playTubeSelect() {
         if (!soundEnabled) return
-        playTone(frequency = 880.0, durationMs = 70, volume = 0.25f, decay = 16.0)
-    }
-
-    fun playPourLiquid() {
-        if (!soundEnabled) return
         scope.launch {
-            val baseFreqs = listOf(420.0, 490.0, 560.0, 640.0)
-            baseFreqs.forEachIndexed { idx, freq ->
-                playToneSync(
-                    frequency = freq + (idx * 25.0),
-                    durationMs = 85,
-                    volume = 0.20f,
-                    decay = 8.0
-                )
-                delay(45L)
-            }
+            playMetallicToneSync(frequency = 980.0, overtone = 2160.0, durationMs = 48, volume = 0.24f, decay = 26.0)
+            delay(22L)
+            playMetallicToneSync(frequency = 1320.0, overtone = 2640.0, durationMs = 38, volume = 0.14f, decay = 28.0)
         }
     }
 
+    // Threaded screw spin clicks followed by a satisfying steel nut drop clink
+    fun playPourLiquid() {
+        if (!soundEnabled) return
+        scope.launch {
+            val threadClicks = listOf(820.0, 940.0, 1080.0)
+            threadClicks.forEach { freq ->
+                playMetallicToneSync(
+                    frequency = freq,
+                    overtone = freq * 2.15,
+                    durationMs = 36,
+                    volume = 0.14f,
+                    decay = 30.0
+                )
+                delay(42L)
+            }
+            // Landing steel clink
+            playMetallicToneSync(
+                frequency = 620.0,
+                overtone = 1860.0,
+                durationMs = 85,
+                volume = 0.26f,
+                decay = 16.0
+            )
+        }
+    }
+
+    // Satisfying lock chime when a bolt completes 4 matching nuts
     fun playSuccessMove() {
         if (!soundEnabled) return
         scope.launch {
-            playToneSync(frequency = 587.33, durationMs = 90, volume = 0.22f, decay = 12.0)
+            playMetallicToneSync(frequency = 659.25, overtone = 1318.5, durationMs = 95, volume = 0.24f, decay = 12.0)
             delay(50L)
-            playToneSync(frequency = 783.99, durationMs = 120, volume = 0.24f, decay = 10.0)
+            playMetallicToneSync(frequency = 987.77, overtone = 1975.5, durationMs = 140, volume = 0.26f, decay = 10.0)
         }
     }
 
     fun playInvalidMove() {
         if (!soundEnabled) return
         scope.launch {
-            playToneSync(frequency = 190.0, durationMs = 95, volume = 0.28f, decay = 12.0)
-            delay(40L)
-            playToneSync(frequency = 155.0, durationMs = 120, volume = 0.26f, decay = 12.0)
+            playMetallicToneSync(frequency = 185.0, overtone = 310.0, durationMs = 95, volume = 0.28f, decay = 14.0)
+            delay(38L)
+            playMetallicToneSync(frequency = 142.0, overtone = 240.0, durationMs = 115, volume = 0.25f, decay = 13.0)
         }
     }
 
     fun playCoinCollect() {
         if (!soundEnabled) return
         scope.launch {
-            playToneSync(frequency = 987.77, durationMs = 80, volume = 0.25f, decay = 14.0)
-            delay(55L)
-            playToneSync(frequency = 1318.51, durationMs = 140, volume = 0.28f, decay = 10.0)
+            playMetallicToneSync(frequency = 1046.5, overtone = 2093.0, durationMs = 75, volume = 0.24f, decay = 15.0)
+            delay(48L)
+            playMetallicToneSync(frequency = 1396.9, overtone = 2793.8, durationMs = 135, volume = 0.28f, decay = 11.0)
         }
     }
 
     fun playLevelComplete() {
         if (!soundEnabled) return
         scope.launch {
-            val fanfare = listOf(523.25, 659.25, 783.99, 1046.50)
-            fanfare.forEach { freq ->
-                playToneSync(frequency = freq, durationMs = 160, volume = 0.28f, decay = 6.5)
-                delay(85L)
+            val fanfare = listOf(523.25, 659.25, 783.99, 1046.50, 1318.51)
+            fanfare.forEachIndexed { idx, freq ->
+                playMetallicToneSync(
+                    frequency = freq,
+                    overtone = freq * 2.0,
+                    durationMs = if (idx == fanfare.lastIndex) 260 else 140,
+                    volume = 0.27f,
+                    decay = if (idx == fanfare.lastIndex) 4.8 else 8.0
+                )
+                delay(78L)
             }
         }
     }
@@ -95,7 +117,7 @@ class SoundEngine {
     fun startMusicIfNeeded() {
         if (!musicEnabled || musicJob?.isActive == true) return
         musicJob = scope.launch {
-            // Soft calm ambient marimba progression (Cmaj7 -> Am7 -> Fmaj7 -> G6)
+            // Calm workshop marimba loop (Cmaj7 -> Am7 -> Fmaj7 -> G6)
             val progression = listOf(
                 261.63, 329.63, 392.00, 493.88,
                 220.00, 261.63, 329.63, 392.00,
@@ -104,14 +126,15 @@ class SoundEngine {
             )
             var index = 0
             while (isActive && musicEnabled) {
-                playToneSync(
+                playMetallicToneSync(
                     frequency = progression[index % progression.size],
-                    durationMs = 380,
-                    volume = 0.08f,
-                    decay = 4.2
+                    overtone = progression[index % progression.size] * 2.0,
+                    durationMs = 360,
+                    volume = 0.065f,
+                    decay = 4.6
                 )
                 index++
-                delay(460L)
+                delay(470L)
             }
         }
     }
@@ -121,13 +144,25 @@ class SoundEngine {
         musicJob = null
     }
 
-    private fun playTone(frequency: Double, durationMs: Int, volume: Float, decay: Double) {
+    private fun playMetallicTone(
+        frequency: Double,
+        overtone: Double,
+        durationMs: Int,
+        volume: Float,
+        decay: Double
+    ) {
         scope.launch {
-            playToneSync(frequency, durationMs, volume, decay)
+            playMetallicToneSync(frequency, overtone, durationMs, volume, decay)
         }
     }
 
-    private fun playToneSync(frequency: Double, durationMs: Int, volume: Float, decay: Double) {
+    private fun playMetallicToneSync(
+        frequency: Double,
+        overtone: Double,
+        durationMs: Int,
+        volume: Float,
+        decay: Double
+    ) {
         runCatching {
             val sampleRate = 22050
             val numSamples = (sampleRate * (durationMs / 1000.0)).toInt().coerceAtLeast(1)
@@ -135,9 +170,15 @@ class SoundEngine {
             for (i in 0 until numSamples) {
                 val t = i.toDouble() / sampleRate
                 val envelope = exp(-decay * t)
-                val attack = if (i < 120) i / 120.0 else 1.0
-                val sample = sin(2.0 * PI * frequency * t) * envelope * attack * volume
-                buffer[i] = (sample * Short.MAX_VALUE).toInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+                val overtoneEnv = exp(-decay * 1.9 * t)
+                val attack = if (i < 80) i / 80.0 else 1.0
+                val fundamental = sin(2.0 * PI * frequency * t) * envelope
+                val harmonic = sin(2.0 * PI * overtone * t) * overtoneEnv * 0.28
+                val sample = (fundamental + harmonic) * attack * volume
+                buffer[i] = (sample * Short.MAX_VALUE)
+                    .toInt()
+                    .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                    .toShort()
             }
             val track = AudioTrack.Builder()
                 .setAudioAttributes(

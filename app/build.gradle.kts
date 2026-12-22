@@ -29,10 +29,10 @@ android {
         ?: default
     }
 
-    val unityGameId = readEnvOrProp("UNITY_GAME_ID", "800545940")
-    val unityBannerId = readEnvOrProp("UNITY_BANNER_ID", "Banner_Android")
-    val unityInterstitialId = readEnvOrProp("UNITY_INTERSTITIAL_ID", "Interstitial_Android")
-    val unityRewardedId = readEnvOrProp("UNITY_REWARDED_ID", "Rewarded_Android")
+    val unityGameId = readEnvOrProp("UNITY_GAME_ID", "800549560")
+    val unityBannerId = readEnvOrProp("UNITY_BANNER_ID", "BP_Banner_Android")
+    val unityInterstitialId = readEnvOrProp("UNITY_INTERSTITIAL_ID", "BP_Interstitial_Android")
+    val unityRewardedId = readEnvOrProp("UNITY_REWARDED_ID", "BP_Rewarded_Android")
     val unityTestMode = readEnvOrProp("UNITY_TEST_MODE", "false").toBoolean()
 
     buildConfigField("String", "UNITY_GAME_ID", "\"$unityGameId\"")
@@ -96,6 +96,10 @@ secrets {
   propertiesFileName = ".env"
   defaultPropertiesFileName = ".env.example"
   ignoreList.add("FIREBASE_APPCHECK_DEBUG_TOKEN")
+  ignoreList.add("ADMOB_APP_ID")
+  ignoreList.add("ADMOB_BANNER_ID")
+  ignoreList.add("ADMOB_INTERSTITIAL_ID")
+  ignoreList.add("ADMOB_REWARDED_ID")
   ignoreList.add("UNITY_GAME_ID")
   ignoreList.add("UNITY_BANNER_ID")
   ignoreList.add("UNITY_INTERSTITIAL_ID")

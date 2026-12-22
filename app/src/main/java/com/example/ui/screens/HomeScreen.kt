@@ -209,8 +209,8 @@ fun HomeScreen(
                             .height(190.dp)
                     ) {
                         Image(
-                            painter = painterResource(id = R.drawable.img_hero_water_sort_1797157356945),
-                            contentDescription = "Color Sort Master Hero Art",
+                            painter = painterResource(id = R.drawable.img_hero_screw_sort_1797923165605),
+                            contentDescription = "Screw Sort 3D Hero Art",
                             contentScale = ContentScale.Crop,
                             modifier = Modifier.fillMaxSize()
                         )
@@ -238,7 +238,7 @@ fun HomeScreen(
                                 border = BorderStroke(1.dp, AquaGlow.copy(alpha = 0.45f))
                             ) {
                                 Text(
-                                    text = "$completedCount / 550+ SOLVED",
+                                    text = "$completedCount / 1000 SOLVED",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = AquaGlow,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -328,10 +328,10 @@ fun HomeScreen(
                     testTagName = "home_play_continue_button"
                 )
 
-                // Dual Pour Mode Highlight CTA
+                // Dual Bolt Mode Highlight CTA
                 BouncyGradientButton(
                     text = strings.dualPourMode,
-                    subtitle = "Challenge ${prefs.dualPourLevel} • Twin Simultaneous Streams",
+                    subtitle = "Challenge ${prefs.dualPourLevel} • Twin Bolt Sorting",
                     icon = Icons.Rounded.SwapHoriz,
                     gradientColors = listOf(VioletNeon, CoralPop),
                     onClick = onOpenDualPour,
@@ -347,7 +347,7 @@ fun HomeScreen(
                         title = strings.levelSelection,
                         icon = Icons.Rounded.GridView,
                         accent = AquaGlow,
-                        badge = "550+",
+                        badge = "1000",
                         onClick = onOpenLevels,
                         modifier = Modifier.weight(1f),
                         testTagName = "home_levels_button"

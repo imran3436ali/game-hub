@@ -1,6 +1,6 @@
 {
-  "name": "Color Sort Master",
-  "description": "Water Sort Puzzle game with 550+ verified solvable levels, Dual Pour mode, daily challenges, and smooth liquid animations.",
+  "name": "Screw Sort 3D",
+  "description": "3D Screw and Bolt Sorting Puzzle game with 1000 unique solvable levels, realistic metallic nuts and threaded bolts, smart hints, daily rewards, and offline progress.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

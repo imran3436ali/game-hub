@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/ic_color_sort_app_1797157354855"
+        android:drawable="@drawable/ic_screw_sort_app_1797923167094"
         android:gravity="center" />
 </layer-list>

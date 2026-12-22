@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -40,9 +40,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.testTag
@@ -63,9 +62,19 @@ import com.example.ui.theme.AmberGold
 import com.example.ui.theme.AquaGlow
 import com.example.ui.theme.CoralPop
 import com.example.ui.theme.EmeraldMint
+import com.example.ui.theme.PlateEdge
+import com.example.ui.theme.PlateFront
+import com.example.ui.theme.PlateTop
+import com.example.ui.theme.SteelDark
+import com.example.ui.theme.SteelHighlight
+import com.example.ui.theme.SteelLight
+import com.example.ui.theme.SteelMid
+import com.example.ui.theme.SteelShadow
 import com.example.ui.theme.VioletNeon
 import com.example.ui.viewmodel.ActivePourAnimation
 import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -89,57 +98,49 @@ fun GlassTestTube(
     onBoundsChanged: (Rect) -> Unit,
     onClick: () -> Unit
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "tube_wave")
-    val wavePhase by infiniteTransition.animateFloat(
+    val infiniteTransition = rememberInfiniteTransition(label = "bolt_anim")
+    val spinPhase by infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = (2f * PI).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1800, easing = LinearEasing),
+            animation = tween(durationMillis = 1500, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "wave_phase"
+        label = "nut_spin"
     )
 
     val hintPulse by infiniteTransition.animateFloat(
-        initialValue = 0.45f,
+        initialValue = 0.4f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 650, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 620, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "hint_pulse"
     )
 
-    val liftOffset by animateFloatAsState(
+    val selectedLift by animateFloatAsState(
         targetValue = when {
-            pouringOutAction != null -> -22f
-            isSelected -> -16f
-            isQueuedSource -> -10f
+            isSelected -> 1f
+            isQueuedSource -> 0.65f
             else -> 0f
         },
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = 420f),
-        label = "lift"
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = 420f),
+        label = "nut_lift"
     )
 
     val shakeAnim = remember { Animatable(0f) }
     LaunchedEffect(isShaking) {
         if (isShaking) {
-            val offsets = listOf(-12f, 12f, -9f, 9f, -5f, 5f, 0f)
-            offsets.forEach { target ->
-                shakeAnim.animateTo(target, tween(48))
+            listOf(-11f, 11f, -8f, 8f, -4f, 4f, 0f).forEach { target ->
+                shakeAnim.animateTo(target, tween(45))
             }
         } else {
             shakeAnim.snapTo(0f)
         }
     }
 
-    val tiltAngle = if (pouringOutAction != null) {
-        // Lift & tilt smoothly toward destination, then return smoothly
-        val tiltEnvelope = sin(pourProgress * PI).toFloat()
-        tiltDirection * 34f * tiltEnvelope
-    } else 0f
-
-    val borderAccent = when {
+    val ringAccent = when {
         isShaking -> CoralPop
         isSelected -> AquaGlow
         isHintSource -> AquaGlow.copy(alpha = hintPulse)
@@ -147,7 +148,7 @@ fun GlassTestTube(
         isQueuedSource -> VioletNeon
         isQueuedDest -> EmeraldMint
         tube.isSolvedUniform && !tube.isEmpty -> EmeraldMint
-        else -> Color.White.copy(alpha = 0.42f)
+        else -> null
     }
 
     val textMeasurer = rememberTextMeasurer()
@@ -157,17 +158,14 @@ fun GlassTestTube(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .onGloballyPositioned { coords -> onBoundsChanged(coords.boundsInParent()) }
-            .offset { IntOffset(shakeAnim.value.roundToInt(), liftOffset.roundToInt()) }
-            .graphicsLayer {
-                rotationZ = tiltAngle
-            }
+            .offset { IntOffset(shakeAnim.value.roundToInt(), 0) }
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick
             )
             .semantics {
-                contentDescription = "Test tube ${index + 1} with ${tube.layers.size} layers"
+                contentDescription = "Bolt ${index + 1} with ${tube.layers.size} nuts"
             }
             .testTag("tube_$index")
     ) {
@@ -178,193 +176,147 @@ fun GlassTestTube(
             contentAlignment = Alignment.TopCenter
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val rimHeight = size.height * 0.085f
-                val bodyTop = rimHeight * 0.8f
-                val bodyLeft = size.width * 0.12f
-                val bodyRight = size.width * 0.88f
-                val bodyWidth = bodyRight - bodyLeft
-                val bodyBottom = size.height - 4f
-                val bodyHeight = bodyBottom - bodyTop
-                val bottomRadius = bodyWidth * 0.48f
+                val centerX = size.width * 0.5f
+                val plateHeight = (size.height * 0.088f).coerceAtLeast(12f)
+                val plateTop = size.height - plateHeight - 6f
+                val shaftWidth = (size.width * 0.27f).coerceIn(14f, 34f)
+                val shaftLeft = centerX - shaftWidth * 0.5f
+                val shaftRight = centerX + shaftWidth * 0.5f
+                val shaftTop = size.height * 0.145f
+                val shaftBottom = plateTop + 3f
+                val shaftHeight = (shaftBottom - shaftTop).coerceAtLeast(40f)
 
-                val interiorPath = Path().apply {
-                    moveTo(bodyLeft, bodyTop)
-                    lineTo(bodyLeft, bodyBottom - bottomRadius)
-                    quadraticTo(
-                        bodyLeft,
-                        bodyBottom,
-                        bodyLeft + bodyWidth * 0.5f,
-                        bodyBottom
-                    )
-                    quadraticTo(
-                        bodyRight,
-                        bodyBottom,
-                        bodyRight,
-                        bodyBottom - bottomRadius
-                    )
-                    lineTo(bodyRight, bodyTop)
-                    close()
-                }
+                val nutHeight = ((shaftHeight * 0.84f) / tube.capacity.toFloat())
+                val nutGap = (nutHeight * 0.085f).coerceAtLeast(1.8f)
+                val effectiveNutHeight = nutHeight - nutGap
+                val nutWidth = (size.width * 0.82f).coerceAtLeast(shaftWidth + 18f)
 
-                // Subtle translucent glass interior fill
-                drawPath(
-                    path = interiorPath,
-                    brush = Brush.horizontalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.10f),
-                            Color.White.copy(alpha = 0.04f),
-                            Color.White.copy(alpha = 0.12f)
+                // Floor shadow under metallic base plate
+                drawRoundRect(
+                    color = Color.Black.copy(alpha = 0.42f),
+                    topLeft = Offset(size.width * 0.06f, plateTop + plateHeight * 0.65f),
+                    size = Size(size.width * 0.88f, plateHeight * 0.72f),
+                    cornerRadius = CornerRadius(10f, 10f)
+                )
+
+                // Selection/Hint/Solved glow halo behind the bolt
+                if (ringAccent != null) {
+                    drawRoundRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                ringAccent.copy(alpha = 0.28f),
+                                ringAccent.copy(alpha = 0.08f)
+                            )
                         ),
-                        startX = bodyLeft,
-                        endX = bodyRight
+                        topLeft = Offset(size.width * 0.05f, shaftTop - 16f),
+                        size = Size(size.width * 0.90f, plateTop - shaftTop + 20f),
+                        cornerRadius = CornerRadius(18f, 18f)
                     )
-                )
-
-                // Draw liquid layers strictly clipped inside the glass tube interior
-                clipPath(interiorPath) {
-                    val unitHeight = (bodyHeight * 0.84f) / tube.capacity.toFloat()
-                    val pourOutCount = pouringOutAction?.action?.count ?: 0
-                    val animatedOutDrop = if (pouringOutAction != null) {
-                        pourOutCount * pourProgress
-                    } else 0f
-
-                    val totalIncomingCount = pouringInActions.sumOf { it.action.count }
-                    val animatedInRise = if (pouringInActions.isNotEmpty()) {
-                        totalIncomingCount * pourProgress
-                    } else 0f
-
-                    // Base static layers (excluding poured-out layers at top once pouring begins)
-                    val remainingLayerCount = (tube.layers.size - pourOutCount).coerceAtLeast(0)
-                    val visibleLayers = mutableListOf<Pair<LiquidColor, Float>>()
-
-                    for (layerIdx in tube.layers.indices) {
-                        val color = tube.layers[layerIdx]
-                        val fraction = if (pouringOutAction != null && layerIdx >= remainingLayerCount) {
-                            // Top group draining smoothly
-                            val indexInPoured = layerIdx - remainingLayerCount
-                            val remaining = (pourOutCount - animatedOutDrop - indexInPoured).coerceIn(0f, 1f)
-                            remaining
-                        } else {
-                            1f
-                        }
-                        if (fraction > 0.01f) {
-                            visibleLayers.add(color to fraction)
-                        }
-                    }
-
-                    // Incoming pouring liquid layer rising smoothly
-                    if (pouringInActions.isNotEmpty() && animatedInRise > 0.01f) {
-                        val incomingColor = pouringInActions.first().action.color
-                        visibleLayers.add(incomingColor to animatedInRise)
-                    }
-
-                    var currentBottom = bodyBottom
-                    visibleLayers.forEachIndexed { idx, (liquidColor, heightUnits) ->
-                        val layerPx = unitHeight * heightUnits
-                        val layerTop = currentBottom - layerPx
-                        val isTopVisibleLayer = idx == visibleLayers.lastIndex
-
-                        if (isTopVisibleLayer) {
-                            val liquidPath = Path().apply {
-                                moveTo(bodyLeft - 2f, currentBottom + 2f)
-                                lineTo(bodyLeft - 2f, layerTop)
-                                val steps = 12
-                                for (s in 0..steps) {
-                                    val xFrac = s / steps.toFloat()
-                                    val x = bodyLeft + (bodyWidth * xFrac)
-                                    val amp = if (pouringInActions.isNotEmpty() || pouringOutAction != null) 4.2f else 2.2f
-                                    val yOffset = sin(wavePhase + xFrac * 2f * PI.toFloat()) * amp
-                                    lineTo(x, layerTop + yOffset)
-                                }
-                                lineTo(bodyRight + 2f, currentBottom + 2f)
-                                close()
-                            }
-                            drawPath(
-                                path = liquidPath,
-                                brush = Brush.verticalGradient(
-                                    colors = listOf(liquidColor.highlightColor, liquidColor.color),
-                                    startY = layerTop - 4f,
-                                    endY = currentBottom
-                                )
-                            )
-                            // Meniscus highlight
-                            drawLine(
-                                color = Color.White.copy(alpha = 0.45f),
-                                start = Offset(bodyLeft + 4f, layerTop + 1.5f),
-                                end = Offset(bodyRight - 4f, layerTop + 1.5f),
-                                strokeWidth = 2.2f,
-                                cap = StrokeCap.Round
-                            )
-                        } else {
-                            drawRect(
-                                brush = Brush.horizontalGradient(
-                                    colors = listOf(
-                                        liquidColor.color,
-                                        liquidColor.highlightColor.copy(alpha = 0.85f),
-                                        liquidColor.color
-                                    ),
-                                    startX = bodyLeft,
-                                    endX = bodyRight
-                                ),
-                                topLeft = Offset(bodyLeft - 2f, layerTop),
-                                size = Size(bodyWidth + 4f, layerPx + 1.5f)
-                            )
-                        }
-
-                        if (showColorLabels && heightUnits >= 0.45f) {
-                            drawColorLabel(
-                                textMeasurer = textMeasurer,
-                                code = liquidColor.code,
-                                center = Offset(bodyLeft + bodyWidth * 0.5f, layerTop + layerPx * 0.5f)
-                            )
-                        }
-
-                        currentBottom = layerTop
-                    }
+                    drawRoundRect(
+                        color = ringAccent.copy(alpha = 0.85f),
+                        topLeft = Offset(size.width * 0.05f, shaftTop - 16f),
+                        size = Size(size.width * 0.90f, plateTop - shaftTop + 20f),
+                        cornerRadius = CornerRadius(18f, 18f),
+                        style = Stroke(width = if (isSelected || isHintSource || isHintDest) 3.2f else 2f)
+                    )
                 }
 
-                // Specular glass sheen along left side
-                drawLine(
-                    color = Color.White.copy(alpha = 0.34f),
-                    start = Offset(bodyLeft + bodyWidth * 0.16f, bodyTop + 10f),
-                    end = Offset(bodyLeft + bodyWidth * 0.16f, bodyBottom - bottomRadius * 0.7f),
-                    strokeWidth = 3.2f,
-                    cap = StrokeCap.Round
+                // 1. Metallic threaded bolt shaft (back layer)
+                drawThreadedBoltShaft(
+                    centerX = centerX,
+                    shaftLeft = shaftLeft,
+                    shaftRight = shaftRight,
+                    shaftTop = shaftTop,
+                    shaftBottom = shaftBottom,
+                    shaftWidth = shaftWidth
                 )
 
-                // Outer glass outline
-                drawPath(
-                    path = interiorPath,
-                    color = borderAccent,
-                    style = Stroke(
-                        width = if (isSelected || isHintSource || isHintDest || isQueuedSource || isQueuedDest) 4.5f else 2.6f
+                // 2. Brushed aluminum base plate socket + flange
+                drawBoltBasePlate(
+                    centerX = centerX,
+                    plateTop = plateTop,
+                    plateHeight = plateHeight,
+                    shaftWidth = shaftWidth,
+                    accentColor = ringAccent
+                )
+
+                // 3. Determine which nuts remain stationary vs lifting off
+                val pouringOutCount = pouringOutAction?.action?.count ?: 0
+                val visibleStaticCount = (tube.layers.size - pouringOutCount).coerceAtLeast(0)
+                val topGroupStartIdx = (tube.layers.size - tube.topGroupCount).coerceAtLeast(0)
+
+                for (layerIdx in 0 until visibleStaticCount) {
+                    val nutColor = tube.layers[layerIdx]
+                    val isPartOfSelectedGroup =
+                        (isSelected || isQueuedSource) && layerIdx >= topGroupStartIdx && pouringOutAction == null
+
+                    val stackCenterY = plateTop - 4f - (layerIdx + 0.5f) * nutHeight
+                    val liftDistance = if (isPartOfSelectedGroup) {
+                        val hoverTargetY = shaftTop - (effectiveNutHeight * 0.25f) -
+                            ((layerIdx - topGroupStartIdx) * (effectiveNutHeight * 0.92f))
+                        val targetDelta = (stackCenterY - hoverTargetY).coerceAtLeast(18f)
+                        targetDelta * selectedLift
+                    } else 0f
+
+                    val nutCenterY = stackCenterY - liftDistance
+                    val facetShift = if (isPartOfSelectedGroup) sin(spinPhase) * 0.22f else 0f
+
+                    // Drop shadow beneath nut onto plate or lower nut
+                    drawOval(
+                        color = Color.Black.copy(alpha = if (isPartOfSelectedGroup) 0.16f else 0.34f),
+                        topLeft = Offset(
+                            centerX - nutWidth * 0.44f,
+                            nutCenterY + effectiveNutHeight * 0.38f + (liftDistance * 0.1f)
+                        ),
+                        size = Size(nutWidth * 0.88f, effectiveNutHeight * 0.26f)
                     )
+
+                    drawHexNut3D(
+                        centerX = centerX,
+                        centerY = nutCenterY,
+                        width = nutWidth,
+                        height = effectiveNutHeight,
+                        shaftWidth = shaftWidth,
+                        nutColor = nutColor,
+                        facetShift = facetShift,
+                        isHighlighted = isPartOfSelectedGroup || (isHintSource && layerIdx >= topGroupStartIdx),
+                        showLabel = showColorLabels,
+                        textMeasurer = textMeasurer
+                    )
+                }
+
+                // 4. Redraw threaded bolt tip peeking above the nut stack when not completely full/lifted
+                val tipHighlightAlpha = if (tube.layers.isEmpty()) 0.7f else 0.5f
+                drawOval(
+                    color = Color.White.copy(alpha = tipHighlightAlpha),
+                    topLeft = Offset(centerX - shaftWidth * 0.3f, shaftTop - shaftWidth * 0.38f),
+                    size = Size(shaftWidth * 0.6f, shaftWidth * 0.26f)
                 )
 
-                // Flared top glass rim
-                drawRoundRect(
-                    color = borderAccent,
-                    topLeft = Offset(bodyLeft - 6f, 2f),
-                    size = Size(bodyWidth + 12f, rimHeight),
-                    cornerRadius = CornerRadius(rimHeight * 0.5f, rimHeight * 0.5f),
-                    style = Stroke(width = 3f)
-                )
-                drawRoundRect(
-                    color = Color.White.copy(alpha = 0.14f),
-                    topLeft = Offset(bodyLeft - 5f, 3f),
-                    size = Size(bodyWidth + 10f, rimHeight - 2f),
-                    cornerRadius = CornerRadius(rimHeight * 0.5f, rimHeight * 0.5f)
-                )
+                // 5. Solved bolt top lock cap washer
+                if (tube.isSolvedUniform && !tube.isEmpty && pouringOutAction == null) {
+                    val capY = plateTop - 4f - (tube.layers.size * nutHeight) - 5f
+                    drawRoundRect(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(Color(0xFF047857), EmeraldMint, Color(0xFFA7F3D0), EmeraldMint, Color(0xFF047857)),
+                            startX = centerX - shaftWidth * 0.85f,
+                            endX = centerX + shaftWidth * 0.85f
+                        ),
+                        topLeft = Offset(centerX - shaftWidth * 0.85f, capY),
+                        size = Size(shaftWidth * 1.7f, 10f),
+                        cornerRadius = CornerRadius(5f, 5f)
+                    )
+                }
             }
 
             if (tube.isSolvedUniform && !tube.isEmpty) {
                 Icon(
-                    imageVector = Icons.Rounded.CheckCircle,
-                    contentDescription = "Tube Sorted",
+                    imageVector = Icons.Rounded.Verified,
+                    contentDescription = "Bolt Sorted",
                     tint = EmeraldMint,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = 2.dp)
+                        .padding(top = 0.dp)
                         .size(18.dp)
                 )
             }
@@ -374,7 +326,7 @@ fun GlassTestTube(
             Text(
                 text = when {
                     isHintSource -> "FROM"
-                    isHintDest -> "HERE"
+                    isHintDest -> "DROP"
                     isQueuedSource -> "MOVE 1"
                     else -> ""
                 },
@@ -390,7 +342,300 @@ fun GlassTestTube(
     }
 }
 
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawColorLabel(
+private fun DrawScope.drawThreadedBoltShaft(
+    centerX: Float,
+    shaftLeft: Float,
+    shaftRight: Float,
+    shaftTop: Float,
+    shaftBottom: Float,
+    shaftWidth: Float
+) {
+    val capHeight = shaftWidth * 0.48f
+
+    // Cylindrical steel shaft body
+    drawRect(
+        brush = Brush.horizontalGradient(
+            colors = listOf(
+                SteelShadow,
+                SteelDark,
+                SteelMid,
+                SteelHighlight,
+                SteelLight,
+                SteelMid,
+                SteelDark
+            ),
+            startX = shaftLeft,
+            endX = shaftRight
+        ),
+        topLeft = Offset(shaftLeft, shaftTop),
+        size = Size(shaftWidth, shaftBottom - shaftTop)
+    )
+
+    // Machined rounded dome tip at the top of the bolt
+    drawOval(
+        brush = Brush.horizontalGradient(
+            colors = listOf(SteelDark, SteelMid, SteelHighlight, SteelLight, SteelDark),
+            startX = shaftLeft,
+            endX = shaftRight
+        ),
+        topLeft = Offset(shaftLeft, shaftTop - capHeight * 0.65f),
+        size = Size(shaftWidth, capHeight * 1.2f)
+    )
+
+    // Helical diagonal screw threads along the shaft
+    val threadSpacing = (shaftWidth * 0.42f).coerceIn(7f, 13f)
+    var y = shaftTop + 5f
+    while (y < shaftBottom - 6f) {
+        // Dark thread groove
+        drawLine(
+            color = SteelShadow.copy(alpha = 0.62f),
+            start = Offset(shaftLeft - 0.5f, y + 2.5f),
+            end = Offset(shaftRight + 0.5f, y - 1.5f),
+            strokeWidth = 2.4f,
+            cap = StrokeCap.Round
+        )
+        // Bright silver thread crest
+        drawLine(
+            color = SteelHighlight.copy(alpha = 0.72f),
+            start = Offset(shaftLeft + 1f, y + 0.5f),
+            end = Offset(shaftRight - 1f, y - 3.3f),
+            strokeWidth = 1.6f,
+            cap = StrokeCap.Round
+        )
+        y += threadSpacing
+    }
+
+    // Subtle crisp metallic edge outlines
+    drawLine(
+        color = Color.Black.copy(alpha = 0.35f),
+        start = Offset(shaftLeft, shaftTop),
+        end = Offset(shaftLeft, shaftBottom),
+        strokeWidth = 1.2f
+    )
+    drawLine(
+        color = Color.White.copy(alpha = 0.25f),
+        start = Offset(centerX - shaftWidth * 0.14f, shaftTop),
+        end = Offset(centerX - shaftWidth * 0.14f, shaftBottom),
+        strokeWidth = 1.5f
+    )
+}
+
+private fun DrawScope.drawBoltBasePlate(
+    centerX: Float,
+    plateTop: Float,
+    plateHeight: Float,
+    shaftWidth: Float,
+    accentColor: Color?
+) {
+    val plateWidth = size.width * 0.90f
+    val plateLeft = centerX - plateWidth * 0.5f
+
+    // Brushed steel hex washer collar directly beneath the bottom nut
+    val washerW = shaftWidth * 1.95f
+    drawOval(
+        brush = Brush.horizontalGradient(
+            colors = listOf(SteelDark, SteelLight, SteelHighlight, SteelMid, SteelDark),
+            startX = centerX - washerW * 0.5f,
+            endX = centerX + washerW * 0.5f
+        ),
+        topLeft = Offset(centerX - washerW * 0.5f, plateTop - 4.5f),
+        size = Size(washerW, 9f)
+    )
+
+    // Front bevel face of base plate
+    drawRoundRect(
+        brush = Brush.horizontalGradient(
+            colors = listOf(PlateEdge, PlateFront, SteelLight, PlateFront, PlateEdge),
+            startX = plateLeft,
+            endX = plateLeft + plateWidth
+        ),
+        topLeft = Offset(plateLeft, plateTop + plateHeight * 0.35f),
+        size = Size(plateWidth, plateHeight * 0.68f),
+        cornerRadius = CornerRadius(6f, 6f)
+    )
+
+    // Top brushed deck surface
+    drawRoundRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(SteelHighlight, PlateTop, SteelMid),
+            startY = plateTop,
+            endY = plateTop + plateHeight * 0.55f
+        ),
+        topLeft = Offset(plateLeft, plateTop),
+        size = Size(plateWidth, plateHeight * 0.54f),
+        cornerRadius = CornerRadius(6f, 6f)
+    )
+
+    // Subtle specular top edge line
+    drawLine(
+        color = accentColor?.copy(alpha = 0.85f) ?: Color.White.copy(alpha = 0.72f),
+        start = Offset(plateLeft + 6f, plateTop + 1.5f),
+        end = Offset(plateLeft + plateWidth - 6f, plateTop + 1.5f),
+        strokeWidth = if (accentColor != null) 2.2f else 1.4f,
+        cap = StrokeCap.Round
+    )
+}
+
+private fun DrawScope.drawHexNut3D(
+    centerX: Float,
+    centerY: Float,
+    width: Float,
+    height: Float,
+    shaftWidth: Float,
+    nutColor: LiquidColor,
+    facetShift: Float,
+    isHighlighted: Boolean,
+    showLabel: Boolean,
+    textMeasurer: TextMeasurer
+) {
+    val halfW = width * 0.5f
+    val halfH = height * 0.5f
+    val chamferH = (height * 0.16f).coerceAtLeast(2.2f)
+    val left = centerX - halfW
+    val right = centerX + halfW
+    val top = centerY - halfH
+    val bottom = centerY + halfH
+
+    // Split front visible faces of a hex nut: left facet, bright center facet, right facet
+    val splitLeftX = centerX - width * (0.24f - facetShift * 0.35f)
+    val splitRightX = centerX + width * (0.24f + facetShift * 0.35f)
+
+    // Outer hexagonal profile with bevelled corners
+    val outerPath = Path().apply {
+        moveTo(left + 4f, top + chamferH)
+        lineTo(splitLeftX, top)
+        lineTo(splitRightX, top)
+        lineTo(right - 4f, top + chamferH)
+        lineTo(right, top + chamferH + 2.5f)
+        lineTo(right, bottom - chamferH - 2.5f)
+        lineTo(right - 4f, bottom - chamferH)
+        lineTo(splitRightX, bottom)
+        lineTo(splitLeftX, bottom)
+        lineTo(left + 4f, bottom - chamferH)
+        lineTo(left, bottom - chamferH - 2.5f)
+        lineTo(left, top + chamferH + 2.5f)
+        close()
+    }
+
+    // Left shadow facet
+    val leftFacet = Path().apply {
+        moveTo(left + 4f, top + chamferH)
+        lineTo(splitLeftX, top)
+        lineTo(splitLeftX, bottom)
+        lineTo(left + 4f, bottom - chamferH)
+        lineTo(left, bottom - chamferH - 2.5f)
+        lineTo(left, top + chamferH + 2.5f)
+        close()
+    }
+    drawPath(
+        path = leftFacet,
+        brush = Brush.verticalGradient(
+            colors = listOf(nutColor.color, nutColor.shadowColor),
+            startY = top,
+            endY = bottom
+        )
+    )
+
+    // Center bright metallic facet
+    val centerFacet = Path().apply {
+        moveTo(splitLeftX - 0.5f, top)
+        lineTo(splitRightX + 0.5f, top)
+        lineTo(splitRightX + 0.5f, bottom)
+        lineTo(splitLeftX - 0.5f, bottom)
+        close()
+    }
+    drawPath(
+        path = centerFacet,
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                nutColor.highlightColor,
+                nutColor.color,
+                nutColor.shadowColor.copy(alpha = 0.92f)
+            ),
+            startY = top,
+            endY = bottom
+        )
+    )
+
+    // Right mid-tone facet
+    val rightFacet = Path().apply {
+        moveTo(splitRightX, top)
+        lineTo(right - 4f, top + chamferH)
+        lineTo(right, top + chamferH + 2.5f)
+        lineTo(right, bottom - chamferH - 2.5f)
+        lineTo(right - 4f, bottom - chamferH)
+        lineTo(splitRightX, bottom)
+        close()
+    }
+    drawPath(
+        path = rightFacet,
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                nutColor.color.copy(alpha = 0.95f),
+                nutColor.shadowColor
+            ),
+            startY = top,
+            endY = bottom
+        )
+    )
+
+    // Specular metallic top bevel highlight
+    drawLine(
+        color = Color.White.copy(alpha = if (isHighlighted) 0.85f else 0.55f),
+        start = Offset(splitLeftX + 1.5f, top + 2f),
+        end = Offset(splitRightX - 1.5f, top + 2f),
+        strokeWidth = 2.2f,
+        cap = StrokeCap.Round
+    )
+    // Specular vertical glint along left edge of center facet
+    drawLine(
+        color = Color.White.copy(alpha = 0.35f),
+        start = Offset(splitLeftX + 2.5f, top + 4f),
+        end = Offset(splitLeftX + 2.5f, bottom - 4f),
+        strokeWidth = 2.4f,
+        cap = StrokeCap.Round
+    )
+
+    // Crisp facet seam edges
+    drawLine(
+        color = Color.Black.copy(alpha = 0.24f),
+        start = Offset(splitLeftX, top + 1f),
+        end = Offset(splitLeftX, bottom - 1f),
+        strokeWidth = 1.4f
+    )
+    drawLine(
+        color = Color.Black.copy(alpha = 0.24f),
+        start = Offset(splitRightX, top + 1f),
+        end = Offset(splitRightX, bottom - 1f),
+        strokeWidth = 1.4f
+    )
+
+    // Subtle dark collar shadow indicating the nut wraps around the bolt
+    drawLine(
+        color = Color.Black.copy(alpha = 0.30f),
+        start = Offset(centerX - shaftWidth * 0.55f, top + 1f),
+        end = Offset(centerX + shaftWidth * 0.55f, top + 1f),
+        strokeWidth = 2.6f,
+        cap = StrokeCap.Round
+    )
+
+    // Crisp outer rim stroke
+    drawPath(
+        path = outerPath,
+        color = if (isHighlighted) Color.White.copy(alpha = 0.92f) else nutColor.shadowColor.copy(alpha = 0.85f),
+        style = Stroke(width = if (isHighlighted) 2.2f else 1.4f)
+    )
+
+    if (showLabel) {
+        drawColorLabel(
+            textMeasurer = textMeasurer,
+            code = nutColor.code,
+            center = Offset((splitLeftX + splitRightX) * 0.5f, centerY)
+        )
+    }
+}
+
+private fun DrawScope.drawColorLabel(
     textMeasurer: TextMeasurer,
     code: String,
     center: Offset
@@ -398,14 +643,14 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawColorLabel(
     val result = textMeasurer.measure(
         text = code,
         style = TextStyle(
-            color = Color(0xFF0A1024),
-            fontSize = 11.sp,
+            color = Color(0xFF071638),
+            fontSize = 10.sp,
             fontWeight = FontWeight.Bold
         )
     )
     drawCircle(
-        color = Color.White.copy(alpha = 0.72f),
-        radius = 9.dp.toPx(),
+        color = Color.White.copy(alpha = 0.82f),
+        radius = 8.dp.toPx(),
         center = center
     )
     drawText(
@@ -425,48 +670,54 @@ fun PourStreamOverlay(
     modifier: Modifier = Modifier
 ) {
     if (activeAnimations.isEmpty()) return
+    val textMeasurer = rememberTextMeasurer()
 
     Canvas(modifier = modifier.fillMaxSize()) {
         activeAnimations.forEach { anim ->
             val fromRect = tubeBounds[anim.action.fromIndex] ?: return@forEach
             val toRect = tubeBounds[anim.action.toIndex] ?: return@forEach
 
-            val dir = if (toRect.center.x >= fromRect.center.x) 1f else -1f
-            val start = Offset(
-                x = fromRect.center.x + dir * (fromRect.width * 0.25f),
-                y = fromRect.top - 10f
-            )
-            val end = Offset(
-                x = toRect.center.x,
-                y = toRect.top + toRect.height * 0.24f
-            )
-            val control = Offset(
-                x = (start.x + end.x) * 0.5f + dir * 12f,
-                y = minOf(start.y, end.y) - 24f
-            )
+            val count = anim.action.count.coerceAtLeast(1)
+            val nutWidth = (fromRect.width * 0.78f).coerceIn(34f, 96f)
+            val nutHeight = (fromRect.height * 0.145f).coerceIn(18f, 36f)
+            val shaftWidth = fromRect.width * 0.27f
 
-            val streamAlpha = sin(pourProgress * PI).toFloat().coerceIn(0f, 1f)
-            val streamPath = Path().apply {
-                moveTo(start.x, start.y)
-                quadraticTo(control.x, control.y, end.x, end.y)
+            val startPos = Offset(fromRect.center.x, fromRect.top + fromRect.height * 0.08f)
+            val endPos = Offset(toRect.center.x, toRect.top + toRect.height * 0.12f)
+            val apexY = minOf(startPos.y, endPos.y) - (fromRect.height * 0.42f).coerceAtLeast(48f)
+
+            for (i in 0 until count) {
+                val stagger = (i * 0.08f)
+                val t = ((pourProgress - stagger) / (1f - stagger.coerceAtMost(0.4f))).coerceIn(0f, 1f)
+                // Smooth quadratic Bezier arc
+                val oneMinusT = 1f - t
+                val cx = (startPos.x + endPos.x) * 0.5f
+                val x = oneMinusT * oneMinusT * startPos.x + 2f * oneMinusT * t * cx + t * t * endPos.x
+                val y = oneMinusT * oneMinusT * startPos.y + 2f * oneMinusT * t * apexY + t * t * endPos.y
+
+                val scale = 1f + 0.12f * sin(t * PI).toFloat()
+                val spinShift = cos(t * 2.5f * PI).toFloat() * 0.28f
+
+                // Motion shadow directly below flying nut
+                drawOval(
+                    color = Color.Black.copy(alpha = 0.22f * abs(sin(t * PI)).toFloat()),
+                    topLeft = Offset(x - nutWidth * 0.35f, y + nutHeight * 0.7f),
+                    size = Size(nutWidth * 0.7f, nutHeight * 0.28f)
+                )
+
+                drawHexNut3D(
+                    centerX = x,
+                    centerY = y,
+                    width = nutWidth * scale,
+                    height = nutHeight * scale,
+                    shaftWidth = shaftWidth,
+                    nutColor = anim.action.color,
+                    facetShift = spinShift,
+                    isHighlighted = true,
+                    showLabel = false,
+                    textMeasurer = textMeasurer
+                )
             }
-
-            drawPath(
-                path = streamPath,
-                color = anim.action.color.color.copy(alpha = 0.92f * streamAlpha),
-                style = Stroke(width = 11.dp.toPx() * (0.65f + 0.35f * streamAlpha), cap = StrokeCap.Round)
-            )
-            drawPath(
-                path = streamPath,
-                color = anim.action.color.highlightColor.copy(alpha = 0.7f * streamAlpha),
-                style = Stroke(width = 4.dp.toPx() * streamAlpha, cap = StrokeCap.Round)
-            )
-            // Splash droplet ring at destination
-            drawCircle(
-                color = anim.action.color.highlightColor.copy(alpha = 0.6f * streamAlpha),
-                radius = 7.dp.toPx() * streamAlpha,
-                center = Offset(end.x, end.y)
-            )
         }
     }
 }

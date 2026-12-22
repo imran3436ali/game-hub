@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Color Sort Master"
+rootProject.name = "Screw Sort 3D"
 
 include(":app")

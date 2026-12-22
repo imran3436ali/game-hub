@@ -21,11 +21,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MonetizationOn
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.MusicOff
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
+import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -47,7 +53,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -58,7 +63,6 @@ import com.example.model.AchievementsCatalog
 import com.example.model.LocalizedStrings
 import com.example.ui.theme.AmberGold
 import com.example.ui.theme.AquaGlow
-import com.example.ui.theme.CoralPop
 import com.example.ui.theme.DeepIndigo
 import com.example.ui.theme.EmeraldMint
 import com.example.ui.theme.GlassBorder
@@ -75,6 +79,7 @@ fun VictoryDialog(
     movesCount: Int,
     earnedStars: Int,
     earnedCoins: Int,
+    noHintBonusCoins: Int = 0,
     strings: LocalizedStrings,
     onNextLevel: () -> Unit,
     onReplay: () -> Unit,
@@ -83,7 +88,7 @@ fun VictoryDialog(
     var revealedStars by remember { mutableStateOf(0) }
     LaunchedEffect(Unit) {
         for (i in 1..earnedStars) {
-            delay(210L)
+            delay(200L)
             revealedStars = i
         }
     }
@@ -92,7 +97,7 @@ fun VictoryDialog(
         Surface(
             shape = RoundedCornerShape(28.dp),
             color = DeepIndigo,
-            border = BorderStroke(1.5.dp, AquaGlow.copy(alpha = 0.5f)),
+            border = BorderStroke(1.5.dp, AquaGlow.copy(alpha = 0.55f)),
             shadowElevation = 16.dp
         ) {
             Column(
@@ -100,11 +105,11 @@ fun VictoryDialog(
                     .fillMaxWidth()
                     .padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(60.dp)
+                        .size(62.dp)
                         .clip(CircleShape)
                         .background(
                             Brush.linearGradient(listOf(AquaGlow, EmeraldMint))
@@ -160,44 +165,65 @@ fun VictoryDialog(
                     border = BorderStroke(1.dp, GlassBorder),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 12.dp, horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = strings.movesLabel,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = TextSecondary
-                            )
-                            Text(
-                                text = movesCount.toString(),
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = TextPrimary
-                            )
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(
-                                text = strings.coinsEarned,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = TextSecondary
-                            )
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.MonetizationOn,
-                                    contentDescription = null,
-                                    tint = AmberGold,
-                                    modifier = Modifier.size(20.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceEvenly
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = strings.movesLabel,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = TextSecondary
                                 )
                                 Text(
-                                    text = "+$earnedCoins",
+                                    text = movesCount.toString(),
                                     style = MaterialTheme.typography.headlineMedium,
-                                    color = AmberGold
+                                    color = TextPrimary
+                                )
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = strings.coinsEarned,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = TextSecondary
+                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.MonetizationOn,
+                                        contentDescription = null,
+                                        tint = AmberGold,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                    Text(
+                                        text = "+$earnedCoins",
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        color = AmberGold
+                                    )
+                                }
+                            }
+                        }
+
+                        if (noHintBonusCoins > 0) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = EmeraldMint.copy(alpha = 0.18f),
+                                border = BorderStroke(1.dp, EmeraldMint.copy(alpha = 0.45f))
+                            ) {
+                                Text(
+                                    text = "No-Hint Bonus included: +$noHintBonusCoins Coins",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = EmeraldMint,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                                 )
                             }
                         }
@@ -260,6 +286,160 @@ fun VictoryDialog(
 }
 
 @Composable
+fun PauseDialog(
+    levelNumber: Int,
+    soundEnabled: Boolean,
+    musicEnabled: Boolean,
+    strings: LocalizedStrings,
+    onResume: () -> Unit,
+    onRestart: () -> Unit,
+    onToggleSound: () -> Unit,
+    onToggleMusic: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onHome: () -> Unit
+) {
+    Dialog(onDismissRequest = onResume) {
+        Surface(
+            shape = RoundedCornerShape(26.dp),
+            color = DeepIndigo,
+            border = BorderStroke(1.5.dp, GlassBorder),
+            shadowElevation = 14.dp
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(54.dp)
+                        .clip(CircleShape)
+                        .background(AquaGlow.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Pause,
+                        contentDescription = null,
+                        tint = AquaGlow,
+                        modifier = Modifier.size(30.dp)
+                    )
+                }
+                Text(
+                    text = strings.pause,
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = TextPrimary
+                )
+                Text(
+                    text = "${strings.levelLabel} $levelNumber",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = AquaGlow
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onToggleSound,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("pause_sound_toggle"),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, if (soundEnabled) AquaGlow else GlassBorder)
+                    ) {
+                        Icon(
+                            imageVector = if (soundEnabled) Icons.Rounded.VolumeUp else Icons.Rounded.VolumeOff,
+                            contentDescription = strings.soundEffects,
+                            tint = if (soundEnabled) AquaGlow else TextSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.size(6.dp))
+                        Text(if (soundEnabled) "SFX On" else "SFX Off", color = TextPrimary)
+                    }
+                    OutlinedButton(
+                        onClick = onToggleMusic,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("pause_music_toggle"),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, if (musicEnabled) EmeraldMint else GlassBorder)
+                    ) {
+                        Icon(
+                            imageVector = if (musicEnabled) Icons.Rounded.MusicNote else Icons.Rounded.MusicOff,
+                            contentDescription = strings.backgroundMusic,
+                            tint = if (musicEnabled) EmeraldMint else TextSecondary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.size(6.dp))
+                        Text(if (musicEnabled) "BGM On" else "BGM Off", color = TextPrimary)
+                    }
+                }
+
+                Button(
+                    onClick = onResume,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(50.dp)
+                        .testTag("pause_resume_button"),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AquaGlow,
+                        contentColor = MidnightAbyss
+                    )
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null)
+                    Spacer(Modifier.size(8.dp))
+                    Text(strings.resume, fontWeight = FontWeight.Bold)
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onRestart,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("pause_restart_button"),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, GlassBorder)
+                    ) {
+                        Icon(Icons.Rounded.Replay, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.size(6.dp))
+                        Text(strings.restart, color = TextPrimary)
+                    }
+                    OutlinedButton(
+                        onClick = onHome,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp)
+                            .testTag("pause_home_button"),
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, GlassBorder)
+                    ) {
+                        Icon(Icons.Rounded.Home, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.size(6.dp))
+                        Text(strings.backToHome, color = TextPrimary)
+                    }
+                }
+
+                TextButton(
+                    onClick = onOpenSettings,
+                    modifier = Modifier.testTag("pause_settings_button")
+                ) {
+                    Text(strings.settings, color = TextSecondary)
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun HowToPlayDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -269,11 +449,11 @@ fun HowToPlayDialog(onDismiss: () -> Unit) {
         title = { Text("How to Play", style = MaterialTheme.typography.headlineMedium) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("1. Tap any tube to lift and select its top liquid layer.")
-                Text("2. Tap another tube to pour the matching top color group.")
-                Text("3. You can only pour into an empty tube or onto the exact same top color, if space permits.")
-                Text("4. Dual Pour Mode lets you queue two independent valid pours and watch twin streams pour simultaneously!")
-                Text("5. Use Undo, Hint, or +Tube anytime if you get stuck.")
+                Text("1. Tap any bolt to lift and spin its top matching metal nut group.")
+                Text("2. Tap another bolt to move the nut(s) onto an empty bolt or onto the exact same top color.")
+                Text("3. Each bolt holds up to 4 nuts. You cannot move nuts onto a full bolt.")
+                Text("4. Sort every color into its own bolt to clear the level — win without hints for +15 bonus coins!")
+                Text("5. Use Undo, Hint, Restart, or +Bolt anytime if you need help.")
             }
         },
         confirmButton = {
@@ -291,11 +471,11 @@ fun AboutUsDialog(onDismiss: () -> Unit) {
         containerColor = DeepIndigo,
         titleContentColor = TextPrimary,
         textContentColor = TextSecondary,
-        title = { Text("About Color Sort Master", style = MaterialTheme.typography.headlineMedium) },
+        title = { Text("About Screw Sort 3D", style = MaterialTheme.typography.headlineMedium) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Color Sort Master – Water Puzzle features 550+ mathematically verified solvable levels across 7 difficulty tiers, Dual Pour Mode, Daily Challenges, and offline progression.")
-                Text("Version 1.0 • Built for smooth performance across phones and tablets.")
+                Text("Screw Sort 3D features 1,000 mathematically validated solvable nut-and-bolt sorting levels across 6 difficulty tiers (Easy, Normal, Medium, Hard, Expert, Master), Dual Bolt Mode, Daily Challenges, and local progress saving.")
+                Text("Version 1.0 • Designed for smooth portrait play on Android phones and tablets.")
             }
         },
         confirmButton = {

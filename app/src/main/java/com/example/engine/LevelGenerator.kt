@@ -12,10 +12,10 @@ object LevelGenerator {
     private val levelCache = ConcurrentHashMap<Int, LevelSpec>()
     private val dualPourCache = ConcurrentHashMap<Int, LevelSpec>()
 
-    const val TOTAL_CAMPAIGN_LEVELS = 550
+    const val TOTAL_CAMPAIGN_LEVELS = 1000
 
     fun getStandardLevel(levelNumber: Int): LevelSpec {
-        val safeLevel = levelNumber.coerceAtLeast(1)
+        val safeLevel = levelNumber.coerceIn(1, TOTAL_CAMPAIGN_LEVELS)
         levelCache[safeLevel]?.let { return it }
 
         val spec = generateValidatedLevel(
@@ -41,7 +41,7 @@ object LevelGenerator {
         val emptyCount = if (colorCount >= 8) 3 else 2
         val spec = generateCustomValidatedLevel(
             levelNumber = safeIdx,
-            category = DifficultyCategory.forLevel(((safeIdx - 1) * 5) + 51),
+            category = DifficultyCategory.forLevel(((safeIdx - 1) * 8) + 51),
             colorCount = colorCount,
             emptyTubesCount = emptyCount,
             seedBase = safeIdx * 13397L + 99191L,
@@ -70,20 +70,25 @@ object LevelGenerator {
     ): LevelSpec {
         val category = DifficultyCategory.forLevel(levelNumber)
         val (colorCount, emptyTubesCount) = when {
+            // Easy: Levels 1–50
             levelNumber == 1 -> 2 to 1
             levelNumber <= 5 -> 3 to 2
             levelNumber <= 15 -> 4 to 2
             levelNumber <= 50 -> 5 to 2
+            // Normal: Levels 51–150
             levelNumber <= 100 -> 6 to 2
             levelNumber <= 150 -> 7 to 2
-            levelNumber <= 200 -> 8 to 2
-            levelNumber <= 250 -> 9 to 2
-            levelNumber <= 300 -> 10 to 2
-            levelNumber <= 350 -> 11 to 2
-            levelNumber <= 400 -> 12 to 2
-            levelNumber <= 450 -> 13 to 2
-            levelNumber <= 500 -> 14 to 2
-            else -> (11 + (levelNumber % 4)) to 2
+            // Medium: Levels 151–300
+            levelNumber <= 225 -> 8 to 2
+            levelNumber <= 300 -> 9 to 2
+            // Hard: Levels 301–500
+            levelNumber <= 400 -> 10 to 2
+            levelNumber <= 500 -> 11 to 3
+            // Expert: Levels 501–750
+            levelNumber <= 625 -> 12 to 3
+            levelNumber <= 750 -> 13 to 3
+            // Master: Levels 751–1000
+            else -> (12 + (levelNumber % 3)) to 3
         }
 
         return generateCustomValidatedLevel(
@@ -107,7 +112,7 @@ object LevelGenerator {
         val palette = LiquidColor.entries.toList()
         var attempt = 0
 
-        while (attempt < 60) {
+        while (attempt < 50) {
             val rng = Random(seedBase + attempt * 997L)
             val chosenColors = palette.shuffled(rng).take(colorCount)
             val pool = mutableListOf<LiquidColor>()
@@ -115,7 +120,6 @@ object LevelGenerator {
                 repeat(4) { pool.add(color) }
             }
 
-            // Shuffle until no tube starts already solved and scramble meets difficulty
             pool.shuffle(rng)
             val filledTubes = mutableListOf<TubeState>()
             var validArrangement = true
@@ -134,8 +138,8 @@ object LevelGenerator {
                 continue
             }
 
-            // For Medium+ levels (colorCount >= 7), avoid overly trivial stacked pairs
-            if (levelNumber > 80 && attempt < 25) {
+            // Increase mixing on Normal+ levels so puzzles feel engaging
+            if (levelNumber > 60 && attempt < 22) {
                 val samePairs = filledTubes.sumOf { tube ->
                     (1 until tube.layers.size).count { tube.layers[it] == tube.layers[it - 1] }
                 }
@@ -165,9 +169,9 @@ object LevelGenerator {
             attempt++
         }
 
-        // Deterministic guaranteed-solvable fallback constructed via reverse valid un-pouring
-        val fallbackColors = palette.take(colorCount)
-        val tubes = buildReverseGuaranteedTubes(fallbackColors, emptyTubesCount, Random(seedBase))
+        // Deterministic guaranteed-solvable fallback
+        val fallbackColors = palette.shuffled(Random(seedBase)).take(colorCount)
+        val tubes = buildGuaranteedSolvableTubes(fallbackColors, emptyTubesCount, Random(seedBase + 13L))
         return LevelSpec(
             levelNumber = levelNumber,
             category = category,
@@ -179,14 +183,14 @@ object LevelGenerator {
         )
     }
 
-    private fun buildReverseGuaranteedTubes(
+    private fun buildGuaranteedSolvableTubes(
         colors: List<LiquidColor>,
         emptyCount: Int,
         rng: Random
     ): List<TubeState> {
         val stacks = colors.map { c -> MutableList(4) { c } }.toMutableList()
-        // Perform deterministic cross-swaps that preserve 4 of each color and avoid solved tubes
-        repeat(colors.size * 6) {
+        // Controlled cross-swaps keep every color count strictly at 4 and break solved stacks
+        repeat(colors.size * 5) {
             val a = rng.nextInt(colors.size)
             val b = rng.nextInt(colors.size)
             if (a != b) {
@@ -195,6 +199,15 @@ object LevelGenerator {
                 val tmp = stacks[a][ia]
                 stacks[a][ia] = stacks[b][ib]
                 stacks[b][ib] = tmp
+            }
+        }
+        // Guarantee no bolt starts already solved
+        for (i in stacks.indices) {
+            if (stacks[i].all { it == stacks[i].first() }) {
+                val other = (i + 1) % stacks.size
+                val tmp = stacks[i][3]
+                stacks[i][3] = stacks[other][3]
+                stacks[other][3] = tmp
             }
         }
         val filled = stacks.mapIndexed { idx, layers -> TubeState(id = idx, layers = layers.toList()) }

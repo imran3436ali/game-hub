@@ -81,13 +81,8 @@ fun LevelSelectScreen(
         mutableStateOf(DifficultyCategory.forLevel(prefs.currentLevel))
     }
 
-    val levelsInCategory = remember(selectedCategory, prefs.highestUnlockedLevel) {
-        val end = if (selectedCategory == DifficultyCategory.ENDLESS) {
-            maxOf(selectedCategory.endLevel, prefs.highestUnlockedLevel + 10)
-        } else {
-            selectedCategory.endLevel
-        }
-        (selectedCategory.startLevel..end).toList()
+    val levelsInCategory = remember(selectedCategory) {
+        (selectedCategory.startLevel..selectedCategory.endLevel).toList()
     }
 
     MidnightBackdrop {
@@ -146,7 +141,7 @@ fun LevelSelectScreen(
                         onClick = { selectedCategory = category },
                         label = {
                             Text(
-                                text = "${category.title} (${category.startLevel}–${if (category == DifficultyCategory.ENDLESS) "550+" else category.endLevel})",
+                                text = "${category.title} (${category.startLevel}–${category.endLevel})",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                             )
@@ -168,17 +163,22 @@ fun LevelSelectScreen(
                 }
             }
 
-            if (selectedCategory == DifficultyCategory.ENDLESS && prefs.highestUnlockedLevel >= 501) {
+            if (prefs.currentLevel in selectedCategory.startLevel..selectedCategory.endLevel) {
                 Button(
-                    onClick = { onSelectLevel(prefs.highestUnlockedLevel) },
-                    colors = ButtonDefaults.buttonColors(containerColor = VioletNeon, contentColor = TextPrimary),
+                    onClick = { onSelectLevel(prefs.currentLevel) },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = selectedCategory.accentColor.copy(alpha = 0.24f),
+                        contentColor = selectedCategory.accentColor
+                    ),
+                    border = BorderStroke(1.dp, selectedCategory.accentColor.copy(alpha = 0.6f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .testTag("jump_current_level_button")
                 ) {
-                    Icon(Icons.Rounded.AllInclusive, contentDescription = null)
+                    Icon(Icons.Rounded.Star, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.size(8.dp))
-                    Text("Jump to Endless Level ${prefs.highestUnlockedLevel}")
+                    Text("Play Current Level ${prefs.currentLevel}")
                 }
             }
 

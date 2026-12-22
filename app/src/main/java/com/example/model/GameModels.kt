@@ -6,23 +6,24 @@ import com.example.ui.theme.*
 enum class LiquidColor(
     val color: Color,
     val highlightColor: Color,
+    val shadowColor: Color,
     val displayName: String,
     val code: String
 ) {
-    CYAN(LiquidCyan, Color(0xFF7AF2F8), "Aqua", "A"),
-    CORAL(LiquidCoral, Color(0xFFFF8CA4), "Coral", "B"),
-    AMBER(LiquidAmber, Color(0xFFFFDA6B), "Amber", "C"),
-    EMERALD(LiquidEmerald, Color(0xFF6EF5CF), "Mint", "D"),
-    VIOLET(LiquidViolet, Color(0xFFC49BFF), "Violet", "E"),
-    COBALT(LiquidCobalt, Color(0xFF82B3FF), "Cobalt", "F"),
-    TANGERINE(LiquidTangerine, Color(0xFFFFA55C), "Orange", "G"),
-    MAGENTA(LiquidMagenta, Color(0xFFFF9BD6), "Berry", "H"),
-    LIME(LiquidLime, Color(0xFFCEFA7D), "Lime", "I"),
-    CRIMSON(LiquidCrimson, Color(0xFFFF5C77), "Ruby", "J"),
-    TEAL(LiquidTeal, Color(0xFF5CE1FF), "Ocean", "K"),
-    LAVENDER(LiquidLavender, Color(0xFFE4BEFF), "Lilac", "L"),
-    GOLD(LiquidGold, Color(0xFFFFE9A8), "Gold", "M"),
-    MINT(LiquidMint, Color(0xFFA9F7F7), "Frost", "N")
+    CYAN(LiquidCyan, Color(0xFF7DF2FF), Color(0xFF007D8F), "Cyan", "A"),
+    CORAL(LiquidCoral, Color(0xFFFF8EA4), Color(0xFFAD1635), "Ruby", "B"),
+    AMBER(LiquidAmber, Color(0xFFFFDF73), Color(0xFFB57200), "Amber", "C"),
+    EMERALD(LiquidEmerald, Color(0xFF69F5C7), Color(0xFF007853), "Emerald", "D"),
+    VIOLET(LiquidViolet, Color(0xFFCBA3FF), Color(0xFF5D29A6), "Violet", "E"),
+    COBALT(LiquidCobalt, Color(0xFF82B6FF), Color(0xFF1049B3), "Cobalt", "F"),
+    TANGERINE(LiquidTangerine, Color(0xFFFFA761), Color(0xFFAD4100), "Copper", "G"),
+    MAGENTA(LiquidMagenta, Color(0xFFFF9BD6), Color(0xFF9F1D69), "Rose", "H"),
+    LIME(LiquidLime, Color(0xFFCFFA7A), Color(0xFF4F8E00), "Lime", "I"),
+    CRIMSON(LiquidCrimson, Color(0xFFFF6684), Color(0xFF8C001C), "Crimson", "J"),
+    TEAL(LiquidTeal, Color(0xFF67D9FF), Color(0xFF005A7A), "Steel Blue", "K"),
+    LAVENDER(LiquidLavender, Color(0xFFE3BDFF), Color(0xFF7632AD), "Orchid", "L"),
+    GOLD(LiquidGold, Color(0xFFFFEBA1), Color(0xFFB08400), "Brass", "M"),
+    MINT(LiquidMint, Color(0xFF9DF7F7), Color(0xFF0B8C8C), "Chrome Mint", "N")
 }
 
 enum class DifficultyCategory(
@@ -31,17 +32,16 @@ enum class DifficultyCategory(
     val endLevel: Int,
     val accentColor: Color
 ) {
-    BEGINNER("Beginner", 1, 50, LiquidEmerald),
-    EASY("Easy", 51, 100, LiquidCyan),
-    MEDIUM("Medium", 101, 200, LiquidCobalt),
-    HARD("Hard", 201, 300, LiquidAmber),
-    EXPERT("Expert", 301, 400, LiquidTangerine),
-    MASTER("Master", 401, 500, LiquidCoral),
-    ENDLESS("Endless Challenge", 501, 600, LiquidViolet);
+    EASY("Easy", 1, 50, LiquidEmerald),
+    NORMAL("Normal", 51, 150, LiquidCyan),
+    MEDIUM("Medium", 151, 300, LiquidCobalt),
+    HARD("Hard", 301, 500, LiquidAmber),
+    EXPERT("Expert", 501, 750, LiquidTangerine),
+    MASTER("Master", 751, 1000, LiquidCoral);
 
     companion object {
         fun forLevel(level: Int): DifficultyCategory {
-            return entries.firstOrNull { level in it.startLevel..it.endLevel } ?: ENDLESS
+            return entries.firstOrNull { level in it.startLevel..it.endLevel } ?: MASTER
         }
     }
 }
@@ -55,7 +55,7 @@ enum class GameMode {
 
 data class TubeState(
     val id: Int,
-    val layers: List<LiquidColor>, // bottom at index 0, top at lastIndex
+    val layers: List<LiquidColor>, // bottom nut at index 0, top nut at lastIndex
     val capacity: Int = 4,
     val isExtraTube: Boolean = false
 ) {
@@ -130,12 +130,12 @@ data class AchievementDef(
 
 object AchievementsCatalog {
     val all = listOf(
-        AchievementDef("first_win", "First Splash", "Complete Level 1", 30, 1),
-        AchievementDef("beginner_grad", "Color Apprentice", "Complete 25 levels", 75, 25),
-        AchievementDef("century_sorter", "Century Master", "Complete 100 levels", 150, 100),
-        AchievementDef("dual_tactician", "Twin Stream", "Win 5 Dual Pour games", 100, 5),
-        AchievementDef("daily_devotee", "Daily Ritual", "Complete 3 Daily Challenges", 120, 3),
-        AchievementDef("star_collector", "Three-Star Pro", "Earn 30 total stars", 100, 30),
-        AchievementDef("rich_alchemist", "Golden Flask", "Hold 500 coins", 80, 500)
+        AchievementDef("first_win", "First Bolt", "Complete Level 1", 30, 1),
+        AchievementDef("beginner_grad", "Nut Apprentice", "Complete 25 levels", 75, 25),
+        AchievementDef("century_sorter", "Steel Specialist", "Complete 100 levels", 150, 100),
+        AchievementDef("dual_tactician", "Twin Wrench", "Win 5 Dual Bolt games", 100, 5),
+        AchievementDef("daily_devotee", "Shop Regular", "Complete 3 Daily Challenges", 120, 3),
+        AchievementDef("star_collector", "Three-Star Mechanic", "Earn 30 total stars", 100, 30),
+        AchievementDef("rich_alchemist", "Brass Vault", "Hold 500 coins", 80, 500)
     )
 }

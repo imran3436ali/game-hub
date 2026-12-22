@@ -47,13 +47,16 @@ data class ActiveGameUiState(
     val isLoading: Boolean = true,
     val mode: GameMode = GameMode.STANDARD,
     val levelNumber: Int = 1,
-    val category: DifficultyCategory = DifficultyCategory.BEGINNER,
+    val category: DifficultyCategory = DifficultyCategory.EASY,
     val tubes: List<TubeState> = emptyList(),
     val initialTubes: List<TubeState> = emptyList(),
     val selectedTubeIndex: Int? = null,
     val history: List<MoveHistoryEntry> = emptyList(),
     val movesCount: Int = 0,
     val parMoves: Int = 10,
+    val hintsUsedInLevel: Int = 0,
+    val noHintBonusCoins: Int = 0,
+    val showPauseDialog: Boolean = false,
     val activeAnimations: List<ActivePourAnimation> = emptyList(),
     val invalidShakeIndex: Int? = null,
     val hintSuggestion: HintSuggestion? = null,
@@ -213,7 +216,7 @@ class GameViewModel(
 
     fun onTubeTapped(index: Int) {
         val state = _gameState.value
-        if (state.isLoading || state.isLevelCompleted || state.activeAnimations.isNotEmpty()) return
+        if (state.isLoading || state.isLevelCompleted || state.showPauseDialog || state.activeAnimations.isNotEmpty()) return
         if (index !in state.tubes.indices) return
 
         if (state.isDualPourActive) {
@@ -438,13 +441,16 @@ class GameViewModel(
         updatedTubes: List<TubeState>,
         historyEntry: MoveHistoryEntry
     ) {
+        val hintsUsed = _gameState.value.hintsUsedInLevel
         val stars = PuzzleEngine.computeStars(movesCount, parMoves)
-        val coinsReward = when (mode) {
+        val noHintBonus = if (hintsUsed == 0 && mode != GameMode.FREE_PRACTICE) 15 else 0
+        val baseReward = when (mode) {
             GameMode.STANDARD -> 20 + (stars * 5) + if (levelNumber % 10 == 0) 25 else 0
             GameMode.DUAL_POUR -> 45
             GameMode.DAILY_CHALLENGE -> 80
             GameMode.FREE_PRACTICE -> 10
         }
+        val coinsReward = baseReward + noHintBonus
 
         when (mode) {
             GameMode.STANDARD -> repository.recordStandardLevelWin(levelNumber, movesCount, stars, coinsReward)
@@ -470,6 +476,7 @@ class GameViewModel(
                 isLevelCompleted = true,
                 earnedStars = stars,
                 earnedCoins = coinsReward,
+                noHintBonusCoins = noHintBonus,
                 showInterstitialOverlay = showInterstitial
             )
         }
@@ -495,7 +502,7 @@ class GameViewModel(
         _gameState.update {
             it.copy(
                 invalidShakeIndex = index,
-                toastMessage = customMessage ?: "Incompatible color or full tube"
+                toastMessage = customMessage ?: "Different nut color or bolt is full"
             )
         }
         viewModelScope.launch {
@@ -539,11 +546,19 @@ class GameViewModel(
                 pendingDualMove = PendingDualMove(),
                 hintSuggestion = null,
                 extraTubeAddedInLevel = false,
+                hintsUsedInLevel = 0,
+                noHintBonusCoins = 0,
+                showPauseDialog = false,
                 isLevelCompleted = false,
                 isDualPourActive = it.mode == GameMode.DUAL_POUR,
                 toastMessage = null
             )
         }
+    }
+
+    fun setPaused(paused: Boolean) {
+        soundEngine.playButtonClick()
+        _gameState.update { it.copy(showPauseDialog = paused) }
     }
 
     fun requestHint() {
@@ -583,8 +598,9 @@ class GameViewModel(
             _gameState.update {
                 it.copy(
                     hintSuggestion = suggestion,
+                    hintsUsedInLevel = it.hintsUsedInLevel + 1,
                     selectedTubeIndex = null,
-                    toastMessage = "Hint: Pour Tube ${suggestion.fromIndex + 1} → Tube ${suggestion.toIndex + 1}"
+                    toastMessage = "Hint: Move Bolt ${suggestion.fromIndex + 1} → Bolt ${suggestion.toIndex + 1}"
                 )
             }
         }
@@ -670,7 +686,7 @@ class GameViewModel(
                 tubes = state.tubes + newTube,
                 extraTubeAddedInLevel = true,
                 hintSuggestion = null,
-                toastMessage = "Extra empty tube added!"
+                toastMessage = "Extra empty bolt added!"
             )
         }
     }

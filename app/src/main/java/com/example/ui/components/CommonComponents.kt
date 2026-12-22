@@ -1,5 +1,14 @@
 package com.example.ui.components
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import android.util.TypedValue
+import android.view.View
+import android.view.ViewGroup
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
@@ -10,8 +19,8 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,16 +36,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
-import android.os.Handler
-import android.os.Looper
-import android.util.Log
-import android.util.TypedValue
-import android.view.View
-import android.view.ViewGroup
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -51,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -65,18 +65,19 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.example.BuildConfig
 import com.example.data.UnityAdsState
 import com.example.ui.theme.AmberGold
+import com.example.ui.theme.AquaGlow
+import com.example.ui.theme.GlassBorder
+import com.example.ui.theme.MidnightAbyss
+import com.example.ui.theme.SlateGlass
+import com.example.ui.theme.StudioBlueMid
+import com.example.ui.theme.StudioBlueTop
+import com.example.ui.theme.TextMuted
+import com.example.ui.theme.TextPrimary
 import com.unity3d.ads.UnityAds
 import com.unity3d.services.banners.BannerErrorInfo
 import com.unity3d.services.banners.BannerView
 import com.unity3d.services.banners.UnityBannerSize
 import kotlinx.coroutines.delay
-import com.example.ui.theme.AquaGlow
-import com.example.ui.theme.DeepIndigo
-import com.example.ui.theme.GlassBorder
-import com.example.ui.theme.MidnightAbyss
-import com.example.ui.theme.SlateGlass
-import com.example.ui.theme.TextMuted
-import com.example.ui.theme.TextPrimary
 
 @Composable
 fun MidnightBackdrop(
@@ -89,14 +90,29 @@ fun MidnightBackdrop(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        MidnightAbyss,
-                        DeepIndigo,
-                        Color(0xFF0C1530)
+                        StudioBlueTop,
+                        StudioBlueMid,
+                        MidnightAbyss
                     )
                 )
-            ),
-        content = content
-    )
+            )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            AquaGlow.copy(alpha = 0.16f),
+                            Color.Transparent
+                        ),
+                        center = Offset(540f, 680f),
+                        radius = 900f
+                    )
+                )
+        )
+        content()
+    }
 }
 
 @Composable
@@ -114,8 +130,8 @@ fun CoinCounterPill(
             )
             .testTag("coin_counter_pill"),
         shape = RoundedCornerShape(20.dp),
-        color = SlateGlass.copy(alpha = 0.92f),
-        border = BorderStroke(1.dp, AmberGold.copy(alpha = 0.45f))
+        color = SlateGlass.copy(alpha = 0.94f),
+        border = BorderStroke(1.dp, AmberGold.copy(alpha = 0.55f))
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp),
@@ -145,8 +161,8 @@ fun StarCounterPill(
     Surface(
         modifier = modifier.height(40.dp),
         shape = RoundedCornerShape(20.dp),
-        color = SlateGlass.copy(alpha = 0.92f),
-        border = BorderStroke(1.dp, AquaGlow.copy(alpha = 0.35f))
+        color = SlateGlass.copy(alpha = 0.94f),
+        border = BorderStroke(1.dp, AquaGlow.copy(alpha = 0.42f))
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 12.dp),
@@ -200,7 +216,7 @@ fun BouncyGradientButton(
             .testTag(testTagName),
         shape = RoundedCornerShape(20.dp),
         color = Color.Transparent,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.25f)),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
         shadowElevation = 8.dp
     ) {
         Box(
@@ -228,7 +244,7 @@ fun BouncyGradientButton(
                         modifier = Modifier.size(22.dp)
                     )
                 }
-                androidx.compose.foundation.layout.Column {
+                Column {
                     Text(
                         text = text,
                         style = MaterialTheme.typography.titleLarge,
@@ -241,7 +257,7 @@ fun BouncyGradientButton(
                         Text(
                             text = subtitle,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.88f),
+                            color = Color.White.copy(alpha = 0.9f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -281,10 +297,10 @@ fun GlassTileButton(
             )
             .testTag(testTagName),
         shape = RoundedCornerShape(18.dp),
-        color = SlateGlass.copy(alpha = 0.9f),
+        color = SlateGlass.copy(alpha = 0.92f),
         border = BorderStroke(1.dp, GlassBorder)
     ) {
-        androidx.compose.foundation.layout.Column(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(14.dp),
@@ -402,13 +418,13 @@ fun AdBannerSlot(
             Surface(
                 modifier = Modifier.fillMaxSize(),
                 shape = RoundedCornerShape(14.dp),
-                color = SlateGlass.copy(alpha = 0.7f),
-                border = BorderStroke(1.dp, GlassBorder.copy(alpha = 0.6f))
+                color = SlateGlass.copy(alpha = 0.72f),
+                border = BorderStroke(1.dp, GlassBorder.copy(alpha = 0.55f))
             ) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(
                         text = "Unity Banner",
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         color = TextMuted
                     )
                 }
@@ -447,10 +463,9 @@ fun AdBannerSlot(
                     fun triggerLoad() {
                         if (disposed || loadRequested) return
                         loadRequested = true
-                        Log.d("UnityBanner", "Loading banner: $activeBannerId")
+                        Log.d("ScrewSortBanner", "Loading Unity banner: $activeBannerId")
                         runCatching { bannerView.load() }.onFailure { err ->
                             val msg = "$activeBannerId: ${err.message ?: err.javaClass.simpleName}"
-                            Log.w("UnityBanner", "Banner load threw: $msg")
                             mainHandler.post {
                                 if (!disposed) {
                                     bannerLoaded = false
@@ -470,7 +485,6 @@ fun AdBannerSlot(
 
                     bannerView.listener = object : BannerView.Listener() {
                         override fun onBannerLoaded(bannerAdView: BannerView?) {
-                            Log.d("UnityBanner", "Banner loaded: $activeBannerId")
                             mainHandler.post {
                                 if (!disposed) {
                                     bannerLoaded = true
@@ -482,7 +496,6 @@ fun AdBannerSlot(
                         }
 
                         override fun onBannerShown(bannerAdView: BannerView?) {
-                            Log.d("UnityBanner", "Banner shown: $activeBannerId")
                             mainHandler.post {
                                 if (!disposed) {
                                     bannerLoaded = true
@@ -498,10 +511,8 @@ fun AdBannerSlot(
                         ) {
                             val code = errorInfo?.errorCode?.name
                             val detail = errorInfo?.errorMessage?.takeIf { it.isNotBlank() }
-                            val err = listOfNotNull(code, detail).joinToString(": ")
-                                .ifBlank { "No fill" }
+                            val err = listOfNotNull(code, detail).joinToString(": ").ifBlank { "No fill" }
                             val fullErr = "$activeBannerId - $err"
-                            Log.w("UnityBanner", "Banner failed: $fullErr")
                             mainHandler.post {
                                 if (!disposed) {
                                     bannerLoaded = false
@@ -595,8 +606,8 @@ fun AdBannerSlot(
                         UnityAdsState.requestRetry(context)
                     },
                 shape = RoundedCornerShape(14.dp),
-                color = SlateGlass.copy(alpha = 0.7f),
-                border = BorderStroke(1.dp, GlassBorder.copy(alpha = 0.6f))
+                color = SlateGlass.copy(alpha = 0.72f),
+                border = BorderStroke(1.dp, GlassBorder.copy(alpha = 0.55f))
             ) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     val waitingText = when {

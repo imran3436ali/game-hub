@@ -57,13 +57,14 @@ object UnityAdsState {
         }
     }
 
+    // Try configured ID first; if it uses the BP_ prefix, also fall back to the plain name.
     fun candidateIdsFor(configuredId: String): List<String> {
         val trimmed = configuredId.trim()
         if (trimmed.isEmpty()) return emptyList()
         return if (trimmed.startsWith("BP_", ignoreCase = true) && trimmed.length > 3) {
             listOf(trimmed, trimmed.substring(3))
         } else {
-            listOf(trimmed)
+            listOf(trimmed, "BP_$trimmed")
         }
     }
 
@@ -71,7 +72,7 @@ object UnityAdsState {
         _isInitialized.value = ready
         if (ready) {
             _lastError.value = null
-            _statusMessage.value = status ?: "Ready (${if (BuildConfig.UNITY_TEST_MODE) "Test Mode" else "Live"})"
+            _statusMessage.value = status ?: "Unity Ads Ready (${if (BuildConfig.UNITY_TEST_MODE) "Test Mode" else "Live"})"
         } else if (status != null) {
             _statusMessage.value = status
         }
@@ -119,7 +120,7 @@ class AdManager(
     var config: AdPlacementConfig = AdPlacementConfig()
 ) {
     private companion object {
-        const val TAG = "UnityAdManager"
+        const val TAG = "ScrewSortUnityAds"
         const val MAX_AUTO_RETRIES = 3
         val RETRY_DELAYS_MS = longArrayOf(2500L, 6000L, 12000L)
     }
@@ -169,18 +170,12 @@ class AdManager(
 
     private fun formatLoadError(error: UnityAds.UnityAdsLoadError, message: String): String {
         val cleanMsg = message.trim()
-        return when {
-            cleanMsg.isNotEmpty() -> "${error.name}: $cleanMsg"
-            else -> error.name
-        }
+        return if (cleanMsg.isNotEmpty()) "${error.name}: $cleanMsg" else error.name
     }
 
     private fun formatShowError(error: UnityAds.UnityAdsShowError, message: String): String {
         val cleanMsg = message.trim()
-        return when {
-            cleanMsg.isNotEmpty() -> "${error.name}: $cleanMsg"
-            else -> error.name
-        }
+        return if (cleanMsg.isNotEmpty()) "${error.name}: $cleanMsg" else error.name
     }
 
     fun initialize(context: Context, resetRetries: Boolean = false) {
@@ -296,7 +291,6 @@ class AdManager(
         val runnable = Runnable {
             pendingInitRetry = null
             if (!UnityAds.isInitialized) {
-                Log.d(TAG, "Retrying Unity Ads init (attempt $initRetryAttempts/$MAX_AUTO_RETRIES)")
                 initialize(appContext, resetRetries = false)
             }
         }
@@ -384,7 +378,7 @@ class AdManager(
                             message: String
                         ) {
                             val err = "$placementId - ${formatLoadError(error, message)}"
-                            Log.w(TAG, "Interstitial failed to load: $err")
+                            Log.w(TAG, "Interstitial failed: $err")
                             isInterstitialLoaded = false
                             isLoadingInterstitial = false
                             UnityAdsState.setInterstitialError(err)
@@ -400,7 +394,6 @@ class AdManager(
                 )
             }.onFailure { throwable ->
                 val err = "$placementToLoad - ${throwable.message ?: throwable.javaClass.simpleName}"
-                Log.w(TAG, "Interstitial load threw exception: $err", throwable)
                 isInterstitialLoaded = false
                 isLoadingInterstitial = false
                 UnityAdsState.setInterstitialError(err)
@@ -433,24 +426,18 @@ class AdManager(
                 error: UnityAds.UnityAdsShowError,
                 message: String
             ) {
-                Log.w(TAG, "Interstitial failed to show ($placementId): ${formatShowError(error, message)}")
+                Log.w(TAG, "Interstitial show failed ($placementId): ${formatShowError(error, message)}")
                 preloadInterstitial()
                 runOnMain { onDismissed() }
             }
 
-            override fun onUnityAdsShowStart(placementId: String) {
-                Log.d(TAG, "Interstitial started: $placementId")
-            }
-
-            override fun onUnityAdsShowClick(placementId: String) {
-                Log.d(TAG, "Interstitial clicked: $placementId")
-            }
+            override fun onUnityAdsShowStart(placementId: String) = Unit
+            override fun onUnityAdsShowClick(placementId: String) = Unit
 
             override fun onUnityAdsShowComplete(
                 placementId: String,
                 state: UnityAds.UnityAdsShowCompletionState
             ) {
-                Log.d(TAG, "Interstitial completed ($placementId): $state")
                 preloadInterstitial()
                 runOnMain { onDismissed() }
             }
@@ -466,7 +453,6 @@ class AdManager(
             }
             true
         }.getOrElse {
-            Log.e(TAG, "Interstitial show threw exception", it)
             preloadInterstitial()
             false
         }
@@ -512,7 +498,7 @@ class AdManager(
                             message: String
                         ) {
                             val err = "$placementId - ${formatLoadError(error, message)}"
-                            Log.w(TAG, "Rewarded failed to load: $err")
+                            Log.w(TAG, "Rewarded failed: $err")
                             val tryNextFallback = synchronized(waitersLock) {
                                 isRewardedLoaded = false
                                 isLoadingRewarded = false
@@ -536,7 +522,6 @@ class AdManager(
                 )
             }.onFailure { throwable ->
                 val err = "$placementToLoad - ${throwable.message ?: throwable.javaClass.simpleName}"
-                Log.w(TAG, "Rewarded load threw exception: $err", throwable)
                 val tryNextFallback = synchronized(waitersLock) {
                     isRewardedLoaded = false
                     isLoadingRewarded = false
@@ -632,19 +617,13 @@ class AdManager(
                 message: String
             ) {
                 val err = "$placementId - ${formatShowError(error, message)}"
-                Log.w(TAG, "Rewarded failed to show: $err")
                 UnityAdsState.setRewardedError(err)
                 preloadRewarded()
                 if (!rewardEarned.isCompleted) rewardEarned.complete(false)
             }
 
-            override fun onUnityAdsShowStart(placementId: String) {
-                Log.d(TAG, "Rewarded started: $placementId")
-            }
-
-            override fun onUnityAdsShowClick(placementId: String) {
-                Log.d(TAG, "Rewarded clicked: $placementId")
-            }
+            override fun onUnityAdsShowStart(placementId: String) = Unit
+            override fun onUnityAdsShowClick(placementId: String) = Unit
 
             override fun onUnityAdsShowComplete(
                 placementId: String,
@@ -652,7 +631,6 @@ class AdManager(
             ) {
                 val earned = placementId == unitIdToShow &&
                     state == UnityAds.UnityAdsShowCompletionState.COMPLETED
-                Log.d(TAG, "Rewarded completed ($placementId): $state, earned=$earned")
                 preloadRewarded()
                 if (!rewardEarned.isCompleted) rewardEarned.complete(earned)
             }
@@ -668,9 +646,7 @@ class AdManager(
                 UnityAds.show(activity, unitIdToShow, UnityAdsShowOptions(), showListener)
                 true
             }.getOrElse {
-                val err = it.message ?: it.javaClass.simpleName
-                Log.e(TAG, "UnityAds.show threw exception: $err", it)
-                UnityAdsState.setRewardedError(err)
+                UnityAdsState.setRewardedError(it.message ?: it.javaClass.simpleName)
                 preloadRewarded()
                 false
             }

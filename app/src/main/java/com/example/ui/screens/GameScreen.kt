@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -7,7 +8,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,16 +22,16 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.AddCircleOutline
+import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.AlertDialog
@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.PlayerPreferences
@@ -73,6 +74,7 @@ import com.example.ui.components.CoinCounterPill
 import com.example.ui.components.ConfettiOverlay
 import com.example.ui.components.GlassTestTube
 import com.example.ui.components.MidnightBackdrop
+import com.example.ui.components.PauseDialog
 import com.example.ui.components.PourStreamOverlay
 import com.example.ui.components.VictoryDialog
 import com.example.ui.theme.AmberGold
@@ -103,11 +105,25 @@ fun GameScreen(
     onCancelQueuedDualMove: () -> Unit,
     onNextLevel: () -> Unit,
     onTryShowInterstitial: () -> Unit,
+    onSetPaused: (Boolean) -> Unit,
+    onToggleSound: () -> Unit,
+    onToggleMusic: () -> Unit,
+    onOpenSettings: () -> Unit,
     onBackHome: () -> Unit
 ) {
     val strings = AppStrings.forLanguage(prefs.language)
     val tubeBounds = remember { mutableStateMapOf<Int, Rect>() }
     var showExtraTubeDialog by remember { mutableStateOf(false) }
+
+    BackHandler {
+        if (state.showPauseDialog) {
+            onSetPaused(false)
+        } else if (!state.isLevelCompleted) {
+            onSetPaused(true)
+        } else {
+            onBackHome()
+        }
+    }
 
     val pourProgressAnim = remember { Animatable(0f) }
     LaunchedEffect(state.activeAnimations) {
@@ -123,11 +139,11 @@ fun GameScreen(
     }
 
     val totalColorCount = remember(state.tubes) {
-        val totalLayers = state.tubes.sumOf { it.layers.size }
-        (totalLayers / 4).coerceAtLeast(1)
+        val totalNuts = state.tubes.sumOf { it.layers.size }
+        (totalNuts / 4).coerceAtLeast(1)
     }
-    val solvedTubesCount = remember(state.tubes) { PuzzleEngine.countSolvedTubes(state.tubes) }
-    val levelProgressFraction = (solvedTubesCount.toFloat() / totalColorCount.toFloat()).coerceIn(0f, 1f)
+    val solvedBoltsCount = remember(state.tubes) { PuzzleEngine.countSolvedTubes(state.tubes) }
+    val levelProgressFraction = (solvedBoltsCount.toFloat() / totalColorCount.toFloat()).coerceIn(0f, 1f)
 
     MidnightBackdrop {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -141,7 +157,7 @@ fun GameScreen(
                     .padding(horizontal = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // TOP SECTION: Back, Level Badge, Restart, Undo, Hint, Coins
+                // TOP BAR: Home, Undo, Level Number, Pause & Settings
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -151,52 +167,19 @@ fun GameScreen(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         IconButton(
                             onClick = onBackHome,
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
-                                .testTag("game_back_button")
+                                .testTag("game_home_button")
                         ) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                contentDescription = "Back",
+                                imageVector = Icons.Rounded.Home,
+                                contentDescription = strings.backToHome,
                                 tint = TextPrimary
                             )
-                        }
-
-                        Column {
-                            val titleText = when (state.mode) {
-                                GameMode.STANDARD -> "${strings.levelLabel} ${state.levelNumber}"
-                                GameMode.DUAL_POUR -> "Dual Pour #${state.levelNumber}"
-                                GameMode.DAILY_CHALLENGE -> strings.dailyChallenge
-                                GameMode.FREE_PRACTICE -> "Practice Lv ${state.levelNumber}"
-                            }
-                            Text(
-                                text = titleText,
-                                style = MaterialTheme.typography.titleLarge,
-                                color = TextPrimary
-                            )
-                            Text(
-                                text = "${state.category.title} • ${strings.movesLabel}: ${state.movesCount}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = state.category.accentColor
-                            )
-                        }
-                    }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        IconButton(
-                            onClick = onRestart,
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("top_restart_button")
-                        ) {
-                            Icon(Icons.Rounded.Refresh, contentDescription = strings.restart, tint = TextPrimary)
                         }
                         IconButton(
                             onClick = onUndo,
@@ -206,24 +189,66 @@ fun GameScreen(
                                 .testTag("top_undo_button")
                         ) {
                             Icon(
-                                Icons.AutoMirrored.Rounded.Undo,
+                                imageVector = Icons.AutoMirrored.Rounded.Undo,
                                 contentDescription = strings.undo,
                                 tint = if (state.history.isNotEmpty()) AquaGlow else TextSecondary.copy(alpha = 0.4f)
                             )
                         }
+                    }
+
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        val titleText = when (state.mode) {
+                            GameMode.STANDARD -> "${strings.levelLabel} ${state.levelNumber}"
+                            GameMode.DUAL_POUR -> "${strings.dualPourMode} #${state.levelNumber}"
+                            GameMode.DAILY_CHALLENGE -> strings.dailyChallenge
+                            GameMode.FREE_PRACTICE -> "Practice ${state.levelNumber}"
+                        }
+                        Text(
+                            text = titleText,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center
+                        )
+                        Text(
+                            text = "${state.category.title} • ${strings.movesLabel}: ${state.movesCount}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = state.category.accentColor
+                        )
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
                         IconButton(
-                            onClick = onHint,
+                            onClick = { onSetPaused(true) },
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
-                                .testTag("top_hint_button")
+                                .testTag("top_pause_button")
                         ) {
-                            Icon(Icons.Rounded.Lightbulb, contentDescription = strings.hint, tint = AmberGold)
+                            Icon(
+                                imageVector = Icons.Rounded.Pause,
+                                contentDescription = strings.pause,
+                                tint = AmberGold
+                            )
                         }
-                        CoinCounterPill(coins = prefs.coins)
+                        IconButton(
+                            onClick = onOpenSettings,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("top_settings_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Settings,
+                                contentDescription = strings.settings,
+                                tint = TextPrimary
+                            )
+                        }
                     }
                 }
 
-                // Dual Pour Mode Active Status Banner
+                // Dual Bolt Mode Active Banner
                 AnimatedVisibility(visible = state.isDualPourActive) {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
@@ -248,13 +273,13 @@ fun GameScreen(
                                 Icon(Icons.Rounded.SwapHoriz, contentDescription = null, tint = VioletNeon)
                                 val status = when {
                                     state.pendingDualMove.firstMove == null && state.pendingDualMove.firstFromIndex == null ->
-                                        "Dual Pour: Select Move 1 source"
+                                        "Dual Bolt: Select Move 1 bolt"
                                     state.pendingDualMove.firstMove == null ->
-                                        "Dual Pour: Select Move 1 target"
+                                        "Dual Bolt: Select Move 1 target"
                                     state.pendingDualMove.secondFromIndex == null ->
-                                        "Move 1 ready! Select Move 2 source"
+                                        "Move 1 locked! Select Move 2 bolt"
                                     else ->
-                                        "Select Move 2 target to twin-pour!"
+                                        "Select Move 2 target!"
                                 }
                                 Text(
                                     text = status,
@@ -267,7 +292,7 @@ fun GameScreen(
                             if (state.pendingDualMove.firstMove != null) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     TextButton(onClick = onExecuteSingleQueuedDualMove) {
-                                        Text("Pour 1", color = AquaGlow)
+                                        Text("Move 1", color = AquaGlow)
                                     }
                                     TextButton(onClick = onCancelQueuedDualMove) {
                                         Text("Clear", color = CoralPop)
@@ -278,7 +303,7 @@ fun GameScreen(
                     }
                 }
 
-                // Feedback Toast Banner
+                // Inline Hint / Validation Feedback Toast
                 AnimatedVisibility(
                     visible = state.toastMessage != null,
                     enter = fadeIn(),
@@ -288,7 +313,7 @@ fun GameScreen(
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             color = SlateGlass,
-                            border = BorderStroke(1.dp, AquaGlow.copy(alpha = 0.45f)),
+                            border = BorderStroke(1.dp, AquaGlow.copy(alpha = 0.5f)),
                             modifier = Modifier.padding(vertical = 4.dp)
                         ) {
                             Text(
@@ -301,7 +326,7 @@ fun GameScreen(
                     }
                 }
 
-                // MIDDLE SECTION: Test Tubes Rack + Twin Stream Pour Overlay
+                // CENTER SECTION: 3D Metallic Threaded Bolts & Hex Nuts
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -315,25 +340,25 @@ fun GameScreen(
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center
                         ) {
-                            val totalTubes = state.tubes.size
-                            val topRowCount = if (totalTubes <= 5) totalTubes else (totalTubes + 1) / 2
-                            val rows = if (totalTubes <= 5) {
+                            val totalBolts = state.tubes.size
+                            val topRowCount = if (totalBolts <= 5) totalBolts else (totalBolts + 1) / 2
+                            val rows = if (totalBolts <= 5) {
                                 listOf(state.tubes.indices.toList())
                             } else {
                                 listOf(
                                     (0 until topRowCount).toList(),
-                                    (topRowCount until totalTubes).toList()
+                                    (topRowCount until totalBolts).toList()
                                 )
                             }
 
                             val maxPerRow = rows.maxOfOrNull { it.size }?.coerceAtLeast(1) ?: 1
                             val rowCount = rows.size
-                            val horizontalSpacing = if (maxPerRow >= 8) 8.dp else 14.dp
-                            val availableW = maxWidth - (horizontalSpacing * (maxPerRow - 1)) - 16.dp
-                            val computedWidth = (availableW / maxPerRow).coerceIn(36.dp, 68.dp)
-                            val availableH = (maxHeight - (if (rowCount > 1) 42.dp else 16.dp)) / rowCount
-                            val computedHeight = (computedWidth * 2.95f).coerceAtMost(availableH).coerceAtLeast(120.dp)
-                            val finalTubeWidth = (computedHeight / 2.95f).coerceAtMost(computedWidth)
+                            val horizontalSpacing = if (maxPerRow >= 8) 6.dp else 12.dp
+                            val availableW = maxWidth - (horizontalSpacing * (maxPerRow - 1)) - 12.dp
+                            val computedWidth = (availableW / maxPerRow).coerceIn(38.dp, 82.dp)
+                            val availableH = (maxHeight - (if (rowCount > 1) 46.dp else 20.dp)) / rowCount
+                            val computedHeight = (computedWidth * 2.55f).coerceAtMost(availableH).coerceAtLeast(118.dp)
+                            val finalBoltWidth = (computedHeight / 2.55f).coerceAtMost(computedWidth)
 
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                 Column(
@@ -345,10 +370,10 @@ fun GameScreen(
                                             horizontalArrangement = Arrangement.spacedBy(horizontalSpacing),
                                             verticalAlignment = Alignment.Bottom
                                         ) {
-                                            rowIndices.forEach { tubeIdx ->
-                                                val tube = state.tubes[tubeIdx]
-                                                val outAnim = state.activeAnimations.firstOrNull { it.action.fromIndex == tubeIdx }
-                                                val inAnims = state.activeAnimations.filter { it.action.toIndex == tubeIdx }
+                                            rowIndices.forEach { boltIdx ->
+                                                val bolt = state.tubes[boltIdx]
+                                                val outAnim = state.activeAnimations.firstOrNull { it.action.fromIndex == boltIdx }
+                                                val inAnims = state.activeAnimations.filter { it.action.toIndex == boltIdx }
                                                 val tiltDir = if (outAnim != null) {
                                                     val fromRect = tubeBounds[outAnim.action.fromIndex]
                                                     val toRect = tubeBounds[outAnim.action.toIndex]
@@ -356,23 +381,23 @@ fun GameScreen(
                                                 } else 1f
 
                                                 GlassTestTube(
-                                                    tube = tube,
-                                                    index = tubeIdx,
-                                                    tubeWidth = finalTubeWidth,
+                                                    tube = bolt,
+                                                    index = boltIdx,
+                                                    tubeWidth = finalBoltWidth,
                                                     tubeHeight = computedHeight,
-                                                    isSelected = state.selectedTubeIndex == tubeIdx,
-                                                    isQueuedSource = state.pendingDualMove.firstMove?.fromIndex == tubeIdx,
-                                                    isQueuedDest = state.pendingDualMove.firstMove?.toIndex == tubeIdx,
-                                                    isHintSource = state.hintSuggestion?.fromIndex == tubeIdx,
-                                                    isHintDest = state.hintSuggestion?.toIndex == tubeIdx,
-                                                    isShaking = state.invalidShakeIndex == tubeIdx,
+                                                    isSelected = state.selectedTubeIndex == boltIdx,
+                                                    isQueuedSource = state.pendingDualMove.firstMove?.fromIndex == boltIdx,
+                                                    isQueuedDest = state.pendingDualMove.firstMove?.toIndex == boltIdx,
+                                                    isHintSource = state.hintSuggestion?.fromIndex == boltIdx,
+                                                    isHintDest = state.hintSuggestion?.toIndex == boltIdx,
+                                                    isShaking = state.invalidShakeIndex == boltIdx,
                                                     pouringOutAction = outAnim,
                                                     pouringInActions = inAnims,
                                                     pourProgress = pourProgressAnim.value,
                                                     tiltDirection = tiltDir,
                                                     showColorLabels = prefs.colorblindLabels,
-                                                    onBoundsChanged = { rect -> tubeBounds[tubeIdx] = rect },
-                                                    onClick = { onTubeTapped(tubeIdx) }
+                                                    onBoundsChanged = { rect -> tubeBounds[boltIdx] = rect },
+                                                    onClick = { onTubeTapped(boltIdx) }
                                                 )
                                             }
                                         }
@@ -389,46 +414,78 @@ fun GameScreen(
                     }
                 }
 
-                // BOTTOM SECTION: Progress Indicator + Power-ups & Action Bar
+                // BOTTOM BAR: Progress Indicator + Coins + Hint, Restart, +Bolt, Dual Bolt
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = 12.dp),
+                        .padding(bottom = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Level Progress Indicator
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Text(
-                                text = "Sorted Tubes",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = TextSecondary
-                            )
-                            Text(
-                                text = "$solvedTubesCount / $totalColorCount",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = AquaGlow
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "Sorted Bolts",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = TextSecondary
+                                )
+                                Text(
+                                    text = "$solvedBoltsCount / $totalColorCount",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = AquaGlow
+                                )
+                            }
+                            LinearProgressIndicator(
+                                progress = { levelProgressFraction },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(4.dp)),
+                                color = EmeraldMint,
+                                trackColor = SlateGlass
                             )
                         }
-                        LinearProgressIndicator(
-                            progress = { levelProgressFraction },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(8.dp)
-                                .clip(RoundedCornerShape(4.dp)),
-                            color = EmeraldMint,
-                            trackColor = SlateGlass
+
+                        CoinCounterPill(
+                            coins = prefs.coins,
+                            onClick = { onWatchRewardedAd(RewardedPlacement.BONUS_COINS) }
                         )
                     }
 
-                    // Bottom Action Buttons: +Tube, Dual Pour, Undo, Hint
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
+                        GameBottomToolButton(
+                            label = strings.hint,
+                            badge = if (state.mode == GameMode.FREE_PRACTICE) "FREE" else if (prefs.hintCharges > 0) "x${prefs.hintCharges}" else "25",
+                            icon = Icons.Rounded.Lightbulb,
+                            accent = AmberGold,
+                            enabled = true,
+                            onClick = onHint,
+                            modifier = Modifier.weight(1f),
+                            testTagName = "bottom_hint_button"
+                        )
+                        GameBottomToolButton(
+                            label = strings.restart,
+                            badge = "RESET",
+                            icon = Icons.Rounded.Refresh,
+                            accent = AquaGlow,
+                            enabled = true,
+                            onClick = onRestart,
+                            modifier = Modifier.weight(1f),
+                            testTagName = "bottom_restart_button"
+                        )
                         GameBottomToolButton(
                             label = strings.extraTube,
                             badge = if (state.extraTubeAddedInLevel) "USED" else if (prefs.extraTubeCharges > 0) "x${prefs.extraTubeCharges}" else "50",
@@ -437,7 +494,7 @@ fun GameScreen(
                             enabled = !state.extraTubeAddedInLevel,
                             onClick = { showExtraTubeDialog = true },
                             modifier = Modifier.weight(1f),
-                            testTagName = "bottom_extra_tube_button"
+                            testTagName = "bottom_extra_bolt_button"
                         )
                         GameBottomToolButton(
                             label = strings.dualPourPower,
@@ -452,27 +509,7 @@ fun GameScreen(
                             enabled = true,
                             onClick = onToggleDualPour,
                             modifier = Modifier.weight(1f),
-                            testTagName = "bottom_dual_pour_button"
-                        )
-                        GameBottomToolButton(
-                            label = strings.undo,
-                            badge = if (state.mode == GameMode.FREE_PRACTICE) "∞" else state.history.size.toString(),
-                            icon = Icons.AutoMirrored.Rounded.Undo,
-                            accent = AquaGlow,
-                            enabled = state.history.isNotEmpty(),
-                            onClick = onUndo,
-                            modifier = Modifier.weight(1f),
-                            testTagName = "bottom_undo_button"
-                        )
-                        GameBottomToolButton(
-                            label = strings.hint,
-                            badge = if (state.mode == GameMode.FREE_PRACTICE) "FREE" else if (prefs.hintCharges > 0) "x${prefs.hintCharges}" else "25",
-                            icon = Icons.Rounded.Lightbulb,
-                            accent = AmberGold,
-                            enabled = true,
-                            onClick = onHint,
-                            modifier = Modifier.weight(1f),
-                            testTagName = "bottom_hint_button"
+                            testTagName = "bottom_dual_bolt_button"
                         )
                     }
                 }
@@ -482,14 +519,35 @@ fun GameScreen(
         }
     }
 
+    if (state.showPauseDialog) {
+        PauseDialog(
+            levelNumber = state.levelNumber,
+            soundEnabled = prefs.soundEnabled,
+            musicEnabled = prefs.musicEnabled,
+            strings = strings,
+            onResume = { onSetPaused(false) },
+            onRestart = onRestart,
+            onToggleSound = onToggleSound,
+            onToggleMusic = onToggleMusic,
+            onOpenSettings = {
+                onSetPaused(false)
+                onOpenSettings()
+            },
+            onHome = {
+                onSetPaused(false)
+                onBackHome()
+            }
+        )
+    }
+
     if (showExtraTubeDialog) {
         AlertDialog(
             onDismissRequest = { showExtraTubeDialog = false },
             containerColor = DeepIndigo,
-            title = { Text("Add Extra Empty Tube", color = TextPrimary) },
+            title = { Text("Add Extra Empty Bolt", color = TextPrimary) },
             text = {
                 Text(
-                    "Add 1 temporary empty tube to make sorting easier! Unlock using coins/charges or watch a short rewarded ad.",
+                    "Add 1 empty silver bolt to make sorting easier! Unlock using coins/charges or watch an optional Unity rewarded ad.",
                     color = TextSecondary
                 )
             },
@@ -536,6 +594,7 @@ fun GameScreen(
             movesCount = state.movesCount,
             earnedStars = state.earnedStars,
             earnedCoins = state.earnedCoins,
+            noHintBonusCoins = state.noHintBonusCoins,
             strings = strings,
             onNextLevel = onNextLevel,
             onReplay = onRestart,
